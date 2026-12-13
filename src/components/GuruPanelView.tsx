@@ -677,8 +677,8 @@ export function GuruPanelView({
         {/* Top Utility Bar */}
         <div className="bg-slate-50/90 border-b border-slate-200/70">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {activeMode === 'penilaian' && (
+            {activeMode === 'penilaian' ? (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowCodeModal(true)}
@@ -686,24 +686,19 @@ export function GuruPanelView({
                 >
                   <Code2 className="w-3.5 h-3.5" /> Code.gs
                 </button>
-              )}
-              {activeMode === 'administrasi' && (
                 <button
                   type="button"
-                  onClick={() => handleSelectMode('penilaian')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                  onClick={handleReturnToAccessGate}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
                 >
-                  ← Kembali ke Panel Guru
+                  <Lock className="w-3.5 h-3.5" /> Kembali ke Pilihan Akses
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={handleReturnToAccessGate}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
-              >
-                <Lock className="w-3.5 h-3.5" /> Kembali ke Pilihan Akses
-              </button>
-            </div>
+              </div>
+            ) : (
+              <span className="text-xs font-medium text-slate-500">
+                SD Negeri 1 Dauh Waru · Kelas 5
+              </span>
+            )}
 
             <ConnectionStatusStrip
               connectionMode={connectionMode}
@@ -775,7 +770,7 @@ export function GuruPanelView({
                     Akses Penilaian Siswa
                   </div>
                   <div className="text-xs text-slate-600">
-                    Buka 4 kartu ringkasan (Materi Belajar, Bank Soal &amp; Kisi, Hasil Evaluasi, Matematika GASING) &amp; koreksi nilai
+                    Kelola Materi Belajar, Bank Soal &amp; Kisi, Hasil Evaluasi, Matematika GASING &amp; koreksi nilai
                   </div>
                 </div>
               </div>
