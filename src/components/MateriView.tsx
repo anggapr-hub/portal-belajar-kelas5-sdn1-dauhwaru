@@ -12,7 +12,7 @@ import {
 import { ConnectionMode, MateriRow } from '../types/portal';
 import { DEFAULT_SUBJECTS } from '../data/fallbackData';
 import { classifyMediaLink, extractUrlsFromText } from '../utils/helpers';
-import { PortalFooter, StudentSubHeader } from './PortalChrome';
+import { BackToHomeBar, PortalFooter, StudentSubHeader } from './PortalChrome';
 
 interface MateriViewProps {
   materiList: MateriRow[];
@@ -375,6 +375,8 @@ export function MateriView({
           </div>
         </div>
       )}
+
+      <BackToHomeBar onBack={onBack} maxWidthClass="max-w-7xl" />
 
       <PortalFooter />
     </div>

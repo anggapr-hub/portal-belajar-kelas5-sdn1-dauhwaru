@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   Download,
   Eye,
   FileSpreadsheet,
@@ -12,8 +13,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AppSettings, BankSoalRow, HasilUjianRow } from '../../types/portal';
-import { getHasilRowKey } from '../../services/gasApi';
+import { AppSettings, BankSoalRow, ConnectionMode, HasilUjianRow, PengaturanRow } from '../../types/portal';
+import { getHasilRowKey, getSavedSignatoriesLocal } from '../../services/gasApi';
 import {
   DocReportSpec,
   buildRekapAllDocSpec,
@@ -34,7 +35,9 @@ interface GuruRekapTabProps {
   hasilUjian: HasilUjianRow[];
   bankSoal?: BankSoalRow[];
   settings: AppSettings;
-  onSaveSignatories: (next: Partial<AppSettings>) => Promise<void>;
+  connectionMode?: ConnectionMode;
+  pengaturanRows?: PengaturanRow[];
+  onSaveSignatories: (next: Partial<AppSettings>) => Promise<boolean | void>;
   onDeleteHasil: (targets: HasilUjianRow[]) => Promise<boolean>;
   onUpdateKoreksi?: (updatedRow: HasilUjianRow) => Promise<boolean>;
   onPreviewDoc: (spec: DocReportSpec) => void;
@@ -44,6 +47,8 @@ export function GuruRekapTab({
   hasilUjian,
   bankSoal = [],
   settings,
+  connectionMode = 'live',
+  pengaturanRows = [],
   onSaveSignatories,
   onDeleteHasil,
   onUpdateKoreksi,
@@ -66,14 +71,24 @@ export function GuruRekapTab({
   const [nipKepsek, setNipKepsek] = useState(settings.nip_kepsek);
   const [namaGuru, setNamaGuru] = useState(settings.nama_guru);
   const [nipGuru, setNipGuru] = useState(settings.nip_guru);
+  const [isSignatoryDirty, setIsSignatoryDirty] = useState(false);
   const [savingSignatory, setSavingSignatory] = useState(false);
+  const [signatorySavedNote, setSignatorySavedNote] = useState('');
 
   useEffect(() => {
-    setNamaKepsek(settings.nama_kepsek);
-    setNipKepsek(settings.nip_kepsek);
-    setNamaGuru(settings.nama_guru);
-    setNipGuru(settings.nip_guru);
-  }, [settings.nama_kepsek, settings.nip_kepsek, settings.nama_guru, settings.nip_guru]);
+    if (!isSignatoryDirty) {
+      setNamaKepsek(settings.nama_kepsek);
+      setNipKepsek(settings.nip_kepsek);
+      setNamaGuru(settings.nama_guru);
+      setNipGuru(settings.nip_guru);
+    }
+  }, [
+    isSignatoryDirty,
+    settings.nama_kepsek,
+    settings.nip_kepsek,
+    settings.nama_guru,
+    settings.nip_guru,
+  ]);
 
   const { completedMapels, bankOnlyMapels } = useMemo(() => {
     const counts = new Map<string, number>();
@@ -211,14 +226,69 @@ export function GuruRekapTab({
 
   const handleSaveSignatories = async () => {
     setSavingSignatory(true);
-    await onSaveSignatories({
+    const ok = await onSaveSignatories({
       nama_kepsek: namaKepsek.trim(),
       nip_kepsek: nipKepsek.trim(),
       nama_guru: namaGuru.trim(),
       nip_guru: nipGuru.trim(),
     });
+    setIsSignatoryDirty(false);
     setSavingSignatory(false);
+    const timeLabel = new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setSignatorySavedNote(
+      ok && connectionMode === 'live'
+        ? `Tersimpan permanen ke Pengaturan server & browser (${timeLabel})`
+        : `Tersimpan di cadangan lokal browser (${timeLabel})`
+    );
   };
+
+  const signatoryPersistenceStatus = useMemo(() => {
+    if (isSignatoryDirty) {
+      return {
+        tone: 'amber' as const,
+        label: 'Ada perubahan belum disimpan — klik Simpan Identitas Pengesahan',
+      };
+    }
+    const serverHasSignatory = pengaturanRows.some(
+      (r) =>
+        (r.kunci_pengaturan === 'nama_kepsek' || r.kunci_pengaturan === 'nama_guru') &&
+        String(r.nilai || '').trim() !== ''
+    );
+    const localBackup = getSavedSignatoriesLocal();
+    const hasValues = Boolean(
+      settings.nama_kepsek || settings.nama_guru || settings.nip_kepsek || settings.nip_guru
+    );
+    if (signatorySavedNote) {
+      return { tone: 'emerald' as const, label: signatorySavedNote };
+    }
+    if (serverHasSignatory) {
+      return {
+        tone: 'emerald' as const,
+        label: 'Tersimpan di sheet Pengaturan server & cadangan browser',
+      };
+    }
+    if (localBackup && hasValues) {
+      return {
+        tone: 'sky' as const,
+        label: 'Terisi otomatis dari cadangan tersimpan di browser',
+      };
+    }
+    return {
+      tone: 'slate' as const,
+      label: 'Belum ada data pengesahan tersimpan',
+    };
+  }, [
+    isSignatoryDirty,
+    pengaturanRows,
+    settings.nama_guru,
+    settings.nama_kepsek,
+    settings.nip_guru,
+    settings.nip_kepsek,
+    signatorySavedNote,
+  ]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -372,18 +442,35 @@ export function GuruRekapTab({
               Identitas Pengesahan Laporan (.doc &amp; Cetak)
             </h3>
             <p className="text-xs text-slate-500">
-              Digunakan pada blok tanda tangan Kepala Sekolah &amp; Guru Kelas 5 berformat Century Gothic.
+              Otomatis disimpan ke Google Apps Script (sheet Pengaturan) &amp; cadangan browser agar tidak hilang.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleSaveSignatories}
-            disabled={savingSignatory}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer disabled:opacity-60"
-          >
-            <Save className="w-3.5 h-3.5" />
-            {savingSignatory ? 'Menyimpan...' : 'Simpan Identitas Pengesahan'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                signatoryPersistenceStatus.tone === 'emerald'
+                  ? 'text-emerald-700'
+                  : signatoryPersistenceStatus.tone === 'sky'
+                    ? 'text-sky-700'
+                    : signatoryPersistenceStatus.tone === 'amber'
+                      ? 'text-amber-700'
+                      : 'text-slate-500'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{signatoryPersistenceStatus.label}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={handleSaveSignatories}
+              disabled={savingSignatory}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingSignatory ? 'Menyimpan...' : 'Simpan Identitas Pengesahan'}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -394,7 +481,11 @@ export function GuruRekapTab({
             <input
               type="text"
               value={namaKepsek}
-              onChange={(e) => setNamaKepsek(e.target.value)}
+              onChange={(e) => {
+                setNamaKepsek(e.target.value);
+                setIsSignatoryDirty(true);
+                setSignatorySavedNote('');
+              }}
               placeholder="Nama lengkap & gelar"
               className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none"
             />
@@ -406,7 +497,11 @@ export function GuruRekapTab({
             <input
               type="text"
               value={nipKepsek}
-              onChange={(e) => setNipKepsek(e.target.value)}
+              onChange={(e) => {
+                setNipKepsek(e.target.value);
+                setIsSignatoryDirty(true);
+                setSignatorySavedNote('');
+              }}
               placeholder="19xxxxxxxxxxxxxx"
               className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none font-mono-tabular"
             />
@@ -418,7 +513,11 @@ export function GuruRekapTab({
             <input
               type="text"
               value={namaGuru}
-              onChange={(e) => setNamaGuru(e.target.value)}
+              onChange={(e) => {
+                setNamaGuru(e.target.value);
+                setIsSignatoryDirty(true);
+                setSignatorySavedNote('');
+              }}
               placeholder="Nama lengkap & gelar"
               className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none"
             />
@@ -430,7 +529,11 @@ export function GuruRekapTab({
             <input
               type="text"
               value={nipGuru}
-              onChange={(e) => setNipGuru(e.target.value)}
+              onChange={(e) => {
+                setNipGuru(e.target.value);
+                setIsSignatoryDirty(true);
+                setSignatorySavedNote('');
+              }}
               placeholder="19xxxxxxxxxxxxxx"
               className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none font-mono-tabular"
             />

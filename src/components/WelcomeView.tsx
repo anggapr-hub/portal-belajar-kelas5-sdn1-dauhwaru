@@ -84,17 +84,17 @@ export function WelcomeView({
       </header>
 
       {/* Main Welcome Hero */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-6 sm:py-9">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className="w-full max-w-5xl"
         >
-          <div className="bg-white/94 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-10 lg:p-12">
+          <div className="bg-white/94 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 lg:p-10">
             {/* School Identity + Logo + KLS. 5 Badge */}
-            <div className="flex flex-wrap items-center gap-3.5 mb-6">
-              <SchoolLogo className="w-12 h-12" />
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <SchoolLogo className="w-11 h-11" />
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center px-3 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-sky-600 text-white text-xs font-bold tracking-wider uppercase whitespace-nowrap">
                   KLS. 5
@@ -106,12 +106,12 @@ export function WelcomeView({
             </div>
 
             {/* Bebas Neue Regular Headline */}
-            <h1 className="font-display-bebas text-4xl sm:text-6xl lg:text-7xl leading-[1.02] text-slate-900 text-balance mb-4">
-              Portal Belajar &amp; Evaluasi Kelas 5 SD Negeri 1 Dauh Waru
+            <h1 className="font-display-bebas text-[2rem] sm:text-[2.75rem] lg:text-[3.25rem] leading-[1.08] text-slate-900 max-w-4xl text-balance mb-3">
+              Selamat Datang di Portal Belajar &amp; Evaluasi Kelas 5 SD Negeri 1 Dauh Waru
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed mb-9">
-              Pelajari materi pelajaran setiap semester, ikuti evaluasi harian dan ujian semester, berlatih hitung cepat Matematika GASING, atau kelola pembelajaran melalui Panel Guru.
+            <p className="text-sm sm:text-base text-slate-600 max-w-[65ch] leading-[1.7] mb-7">
+              Temukan materi pembelajaran setiap semester, ikuti evaluasi harian dan ujian dengan percaya diri, latih ketangkasan berhitung lewat Matematika GASING, serta kelola data kelas secara terpadu melalui Panel Guru.
             </p>
 
             {/* Four Primary Action Buttons — No Summary Counts Shown */}
@@ -175,7 +175,7 @@ export function WelcomeView({
                       Matematika GASING
                     </div>
                     <div className="text-sm text-slate-600">
-                      Latihan hitung buku tulis, unggah foto &amp; cek nilai
+                      Latihan berhitung, unggah foto &amp; cek nilai
                     </div>
                   </div>
                 </div>
@@ -197,7 +197,7 @@ export function WelcomeView({
                   <div className="min-w-0">
                     <div className="text-lg font-bold leading-snug">Akses Panel Guru</div>
                     <div className="text-sm text-slate-300">
-                      Rekap nilai, koreksi uraian &amp; GASING, bank soal, kisi-kisi
+                      Administrasi guru, rekap nilai, koreksi uraian &amp; GASING, bank soal, kisi-kisi
                     </div>
                   </div>
                 </div>

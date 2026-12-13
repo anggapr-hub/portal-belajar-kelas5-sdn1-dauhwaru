@@ -1,6 +1,8 @@
 import {
   AppSettings,
   BankSoalRow,
+  GasingAnnotationArtifact,
+  GasingStroke,
   HasilGasingRow,
   HasilUjianRow,
   KisiKisiRow,
@@ -208,19 +210,223 @@ function normalizeSoalGasing(rows: unknown[]): SoalGasingRow[] {
   }));
 }
 
+const GASING_KOREKSI_STORAGE_KEY = 'sdn1_dauhwaru_gasing_koreksi_v1';
+const GASING_IDB_NAME = 'sdn1_dauhwaru_media_db';
+const GASING_IDB_STORE = 'gasing_annotations';
+
+export interface SavedGasingCorrectionEntry {
+  skor: number | string;
+  catatan_guru: string;
+  status: string;
+  compositeDataUrl?: string;
+  overlayDataUrl?: string;
+  strokes?: GasingStroke[];
+  updatedAt?: string;
+}
+
+function normGasingTs(ts: string): string {
+  return String(ts || '')
+    .trim()
+    .replace(/\.\d+Z?$/, '')
+    .replace(/Z$/, '')
+    .slice(0, 19);
+}
+
+export function getGasingRowKey(
+  r: Pick<HasilGasingRow, 'timestamp' | 'nama_siswa' | 'no_absen' | 'id_soal'>
+): string {
+  return [
+    normGasingTs(r.timestamp),
+    String(r.nama_siswa || '').trim().toLowerCase(),
+    String(r.id_soal || '').trim(),
+  ].join('|');
+}
+
+export function getGasingFallbackKey(
+  r: Pick<HasilGasingRow, 'nama_siswa' | 'no_absen' | 'id_soal'>
+): string {
+  return [
+    String(r.nama_siswa || '').trim().toLowerCase(),
+    String(r.no_absen || '').trim(),
+    String(r.id_soal || '').trim(),
+  ].join('||');
+}
+
+function getGasingKoreksiMap(): Record<string, SavedGasingCorrectionEntry> {
+  try {
+    const raw = localStorage.getItem(GASING_KOREKSI_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getSavedGasingAnnotation(
+  row: Pick<HasilGasingRow, 'timestamp' | 'nama_siswa' | 'no_absen' | 'id_soal'>
+): SavedGasingCorrectionEntry | null {
+  const map = getGasingKoreksiMap();
+  return map[getGasingRowKey(row)] || map[getGasingFallbackKey(row)] || null;
+}
+
+function openGasingIdb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(GASING_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(GASING_IDB_STORE)) {
+          db.createObjectStore(GASING_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function saveGasingEntryToIdb(key: string, entry: SavedGasingCorrectionEntry): Promise<void> {
+  const db = await openGasingIdb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(GASING_IDB_STORE, 'readwrite');
+      tx.objectStore(GASING_IDB_STORE).put(entry, key);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
+export async function loadAllGasingAnnotationsFromIdb(): Promise<
+  Record<string, SavedGasingCorrectionEntry>
+> {
+  const db = await openGasingIdb();
+  if (!db) return {};
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(GASING_IDB_STORE, 'readonly');
+      const store = tx.objectStore(GASING_IDB_STORE);
+      const result: Record<string, SavedGasingCorrectionEntry> = {};
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor) {
+          result[String(cursor.key)] = cursor.value as SavedGasingCorrectionEntry;
+          cursor.continue();
+        } else {
+          db.close();
+          resolve(result);
+        }
+      };
+      cursorReq.onerror = () => {
+        db.close();
+        resolve({});
+      };
+    } catch {
+      db.close();
+      resolve({});
+    }
+  });
+}
+
+export function saveGasingCorrectionLocal(
+  row: HasilGasingRow,
+  artifact?: GasingAnnotationArtifact
+): void {
+  const primaryKey = getGasingRowKey(row);
+  const existing = getSavedGasingAnnotation(row);
+  const fullEntry: SavedGasingCorrectionEntry = {
+    skor: row.skor,
+    catatan_guru: row.catatan_guru,
+    status: row.status,
+    compositeDataUrl:
+      artifact !== undefined ? artifact.compositeDataUrl : existing?.compositeDataUrl,
+    overlayDataUrl:
+      artifact !== undefined ? artifact.overlayDataUrl : existing?.overlayDataUrl,
+    strokes: artifact !== undefined ? artifact.strokes : existing?.strokes,
+    updatedAt: new Date().toISOString(),
+  };
+
+  // Persist full-resolution composite + strokes to IndexedDB (no 5MB localStorage limit)
+  void saveGasingEntryToIdb(primaryKey, fullEntry);
+
+  // Also persist to localStorage (strip large composite only if quota exceeded)
+  try {
+    const map = getGasingKoreksiMap();
+    map[primaryKey] = fullEntry;
+    localStorage.setItem(GASING_KOREKSI_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    try {
+      const map = getGasingKoreksiMap();
+      // Keep overlay & strokes lightweight if quota is tight
+      Object.keys(map).forEach((k) => {
+        if (k !== primaryKey && map[k]?.compositeDataUrl) {
+          map[k] = { ...map[k], compositeDataUrl: undefined };
+        }
+      });
+      map[primaryKey] = fullEntry;
+      localStorage.setItem(GASING_KOREKSI_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      try {
+        const map = getGasingKoreksiMap();
+        map[primaryKey] = {
+          ...fullEntry,
+          compositeDataUrl: undefined,
+        };
+        localStorage.setItem(GASING_KOREKSI_STORAGE_KEY, JSON.stringify(map));
+      } catch {
+        // ignore final storage error
+      }
+    }
+  }
+}
+
 function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map((r: any) => ({
-    timestamp: toStr(r?.timestamp),
-    nama_siswa: toStr(r?.nama_siswa),
-    no_absen: toStr(r?.no_absen),
-    tanggal_lahir: toStr(r?.tanggal_lahir),
-    id_soal: toStr(r?.id_soal),
-    link_foto_kerja: toStr(r?.link_foto_kerja),
-    skor: r?.skor === '' || r?.skor === null || r?.skor === undefined ? '' : toNum(r?.skor, 0),
-    catatan_guru: toStr(r?.catatan_guru),
-    status: toStr(r?.status || 'Menunggu Koreksi'),
-  }));
+  const savedMap = getGasingKoreksiMap();
+  return rows.map((r: any) => {
+    const normalized: HasilGasingRow = {
+      timestamp: toStr(r?.timestamp),
+      nama_siswa: toStr(r?.nama_siswa),
+      no_absen: toStr(r?.no_absen),
+      tanggal_lahir: toStr(r?.tanggal_lahir),
+      id_soal: toStr(r?.id_soal),
+      link_foto_kerja: toStr(r?.link_foto_kerja),
+      skor: r?.skor === '' || r?.skor === null || r?.skor === undefined ? '' : toNum(r?.skor, 0),
+      catatan_guru: toStr(r?.catatan_guru),
+      status: toStr(r?.status || 'Menunggu Koreksi'),
+    };
+    const saved =
+      savedMap[getGasingRowKey(normalized)] || savedMap[getGasingFallbackKey(normalized)];
+    if (saved) {
+      return {
+        ...normalized,
+        skor: normalized.skor !== '' ? normalized.skor : saved.skor,
+        catatan_guru: normalized.catatan_guru || saved.catatan_guru,
+        status:
+          normalized.status && !normalized.status.toLowerCase().includes('menunggu')
+            ? normalized.status
+            : saved.status || normalized.status,
+        annotated_composite_url: saved.compositeDataUrl || undefined,
+        annotated_overlay_url: saved.overlayDataUrl || undefined,
+      };
+    }
+    return normalized;
+  });
 }
 
 export async function fetchAllPortalData(): Promise<{
@@ -313,6 +519,55 @@ export async function postGasAction<T = any>(
   }
 }
 
+const SIGNATORY_STORAGE_KEY = 'sdn1_dauhwaru_signatories_v1';
+
+export interface SavedSignatoryBackup {
+  nama_kepsek: string;
+  nip_kepsek: string;
+  nama_guru: string;
+  nip_guru: string;
+  updatedAt?: string;
+  savedToServer?: boolean;
+}
+
+export function getSavedSignatoriesLocal(): SavedSignatoryBackup | null {
+  try {
+    const raw = localStorage.getItem(SIGNATORY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      nama_kepsek: toStr(parsed.nama_kepsek),
+      nip_kepsek: toStr(parsed.nip_kepsek),
+      nama_guru: toStr(parsed.nama_guru),
+      nip_guru: toStr(parsed.nip_guru),
+      updatedAt: parsed.updatedAt ? toStr(parsed.updatedAt) : undefined,
+      savedToServer: Boolean(parsed.savedToServer),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveSignatoriesLocal(patch: Partial<SavedSignatoryBackup>): SavedSignatoryBackup {
+  const existing = getSavedSignatoriesLocal();
+  const next: SavedSignatoryBackup = {
+    nama_kepsek: patch.nama_kepsek !== undefined ? patch.nama_kepsek : existing?.nama_kepsek || '',
+    nip_kepsek: patch.nip_kepsek !== undefined ? patch.nip_kepsek : existing?.nip_kepsek || '',
+    nama_guru: patch.nama_guru !== undefined ? patch.nama_guru : existing?.nama_guru || '',
+    nip_guru: patch.nip_guru !== undefined ? patch.nip_guru : existing?.nip_guru || '',
+    updatedAt: new Date().toISOString(),
+    savedToServer:
+      patch.savedToServer !== undefined ? patch.savedToServer : existing?.savedToServer ?? false,
+  };
+  try {
+    localStorage.setItem(SIGNATORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
 export function extractSettings(rows: PengaturanRow[]): AppSettings {
   const map = new Map<string, string>();
   for (const row of rows) {
@@ -321,6 +576,12 @@ export function extractSettings(rows: PengaturanRow[]): AppSettings {
     }
   }
 
+  const localSig = getSavedSignatoriesLocal();
+  const serverNamaKepsek = map.get('nama_kepsek') || '';
+  const serverNipKepsek = map.get('nip_kepsek') || '';
+  const serverNamaGuru = map.get('nama_guru') || '';
+  const serverNipGuru = map.get('nip_guru') || '';
+
   return {
     pin_guru: map.get('pin_guru') || '123456',
     akses_kunci_siswa: (map.get('akses_kunci_siswa') ?? 'true').toLowerCase() !== 'false',
@@ -328,10 +589,10 @@ export function extractSettings(rows: PengaturanRow[]): AppSettings {
     kktp: Number(map.get('kktp') || 75) || 75,
     token_evaluasi: map.get('token_evaluasi') || '',
     token_gasing: map.get('token_gasing') || '',
-    nama_kepsek: map.get('nama_kepsek') || '',
-    nip_kepsek: map.get('nip_kepsek') || '',
-    nama_guru: map.get('nama_guru') || '',
-    nip_guru: map.get('nip_guru') || '',
+    nama_kepsek: serverNamaKepsek || localSig?.nama_kepsek || '',
+    nip_kepsek: serverNipKepsek || localSig?.nip_kepsek || '',
+    nama_guru: serverNamaGuru || localSig?.nama_guru || '',
+    nip_guru: serverNipGuru || localSig?.nip_guru || '',
   };
 }
 
@@ -348,4 +609,82 @@ export function settingsToRows(settings: AppSettings): PengaturanRow[] {
     { kunci_pengaturan: 'nama_guru', nilai: settings.nama_guru },
     { kunci_pengaturan: 'nip_guru', nilai: settings.nip_guru },
   ];
+}
+
+const GURU_ADMIN_DOCS_STORAGE_KEY = 'sdn1_dauhwaru_admin_docs_v1';
+
+export function sanitizeDriveDocUrl(raw: string): string | null {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return null;
+
+  let candidate = trimmed;
+  if (/^(drive|docs|sheets|slides)\.google\.com\//i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function loadGuruAdminDocs(): import('../types/portal').GuruAdminDocItem[] {
+  try {
+    const raw = localStorage.getItem(GURU_ADMIN_DOCS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item === 'object' && toStr(item.judul) && toStr(item.url_drive))
+      .map((item) => ({
+        id: toStr(item.id) || `doc-${Date.now()}`,
+        judul: toStr(item.judul),
+        kategori: toStr(item.kategori) || 'Lainnya',
+        url_drive: toStr(item.url_drive),
+        catatan: toStr(item.catatan),
+        updated_at: toStr(item.updated_at) || new Date().toISOString(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveGuruAdminDocs(docs: import('../types/portal').GuruAdminDocItem[]): void {
+  try {
+    localStorage.setItem(GURU_ADMIN_DOCS_STORAGE_KEY, JSON.stringify(docs));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/**
+ * PIN default awal khusus untuk akses "Administrasi Guru"
+ * (terpisah dari PIN Penilaian Siswa / Panel Guru pada sheet Pengaturan).
+ */
+export const DEFAULT_ADMIN_DOCS_PIN = '654321';
+const ADMIN_DOCS_PIN_STORAGE_KEY = 'sdn1_dauhwaru_admin_docs_pin_v1';
+
+export function getAdminDocsPin(): string {
+  try {
+    const saved = localStorage.getItem(ADMIN_DOCS_PIN_STORAGE_KEY);
+    if (saved && saved.trim().length >= 4) {
+      return saved.trim();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_ADMIN_DOCS_PIN;
+}
+
+export function saveAdminDocsPin(nextPin: string): void {
+  try {
+    localStorage.setItem(ADMIN_DOCS_PIN_STORAGE_KEY, nextPin.trim());
+  } catch {
+    // ignore storage errors
+  }
 }

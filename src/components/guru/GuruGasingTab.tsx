@@ -1,16 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Brush,
   CheckCircle2,
   Edit3,
   ExternalLink,
   KeyRound,
-  Maximize2,
   Plus,
   Save,
   Trash2,
   X,
 } from 'lucide-react';
-import { AppSettings, HasilGasingRow, SoalGasingRow } from '../../types/portal';
+import {
+  AppSettings,
+  GasingAnnotationArtifact,
+  HasilGasingRow,
+  SoalGasingRow,
+} from '../../types/portal';
+import { getSavedGasingAnnotation } from '../../services/gasApi';
 import { DocReportSpec, buildGasingDocSpec } from '../../utils/docExport';
 import {
   downloadTextFile,
@@ -19,13 +25,17 @@ import {
   resolveDriveImageUrl,
   toCsv,
 } from '../../utils/helpers';
+import { GasingAnnotationModal } from './GasingAnnotationModal';
 import { TabDownloadToolbar } from './TabDownloadToolbar';
 
 interface GuruGasingTabProps {
   soalGasing: SoalGasingRow[];
   hasilGasing: HasilGasingRow[];
   settings: AppSettings;
-  onSaveKoreksiGasing: (updated: HasilGasingRow) => Promise<boolean>;
+  onSaveKoreksiGasing: (
+    updated: HasilGasingRow,
+    artifact?: GasingAnnotationArtifact
+  ) => Promise<boolean>;
   onSaveSoalGasingList: (nextList: SoalGasingRow[]) => Promise<boolean>;
   onSaveTokenGasing: (token: string) => Promise<void>;
   onPreviewDoc: (spec: DocReportSpec) => void;
@@ -47,7 +57,10 @@ export function GuruGasingTab({
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string>('');
-  const [lightboxUrl, setLightboxUrl] = useState<string>('');
+  const [annotatingTarget, setAnnotatingTarget] = useState<{
+    row: HasilGasingRow;
+    rowKey: string;
+  } | null>(null);
 
   // Kelola Soal state
   const [tokenDraft, setTokenDraft] = useState(settings.token_gasing);
@@ -251,33 +264,82 @@ export function GuruGasingTab({
                     </span>
                   </div>
 
-                  {previewSrc && (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <img
-                        src={previewSrc}
-                        alt={`Pekerjaan ${row.nama_siswa}`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-60 object-contain bg-white"
-                      />
-                      <div className="px-3 py-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                  {(() => {
+                    const savedAnnot = getSavedGasingAnnotation(row);
+                    const compositeSrc =
+                      row.annotated_composite_url || savedAnnot?.compositeDataUrl || '';
+                    const overlaySrc =
+                      row.annotated_overlay_url || savedAnnot?.overlayDataUrl || '';
+                    const hasAnnotation = Boolean(compositeSrc || overlaySrc);
+
+                    if (!previewSrc && !hasAnnotation) {
+                      return (
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2 text-xs text-slate-600">
+                          <span>Foto belum tersedia atau format link tidak terbaca.</span>
+                          <button
+                            type="button"
+                            onClick={() => setAnnotatingTarget({ row, rowKey })}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 cursor-pointer shrink-0"
+                          >
+                            <Brush className="w-3.5 h-3.5" /> Buka &amp; Coret Foto
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
                         <button
                           type="button"
-                          onClick={() => setLightboxUrl(previewSrc)}
-                          className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                          onClick={() => setAnnotatingTarget({ row, rowKey })}
+                          title="Klik untuk membuka papan coret-coret koreksi foto"
+                          className="group relative flex items-center justify-center w-full bg-white cursor-pointer overflow-hidden"
                         >
-                          <Maximize2 className="w-3.5 h-3.5" /> Perbesar
+                          <div className="relative inline-block max-w-full">
+                            <img
+                              src={compositeSrc || previewSrc}
+                              alt={`Pekerjaan ${row.nama_siswa}`}
+                              referrerPolicy="no-referrer"
+                              className="block max-w-full h-60 w-auto object-contain bg-white transition-transform group-hover:scale-[1.01]"
+                            />
+                            {!compositeSrc && overlaySrc && (
+                              <img
+                                src={overlaySrc}
+                                alt="Lapisan coretan guru"
+                                className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                              />
+                            )}
+                          </div>
                         </button>
-                        <a
-                          href={row.link_foto_kerja}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
-                        >
-                          Buka Tab Baru <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
+                        <div className="px-3 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setAnnotatingTarget({ row, rowKey })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 cursor-pointer transition-colors"
+                            >
+                              <Brush className="w-3.5 h-3.5" /> Buka &amp; Coret Foto
+                            </button>
+                            {hasAnnotation && (
+                              <span className="text-[11px] font-bold text-emerald-700">
+                                Tercoret Guru
+                              </span>
+                            )}
+                          </div>
+                          {row.link_foto_kerja && (
+                            <a
+                              href={row.link_foto_kerja}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+                            >
+                              Buka Tab Baru <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                     <div>
@@ -446,28 +508,36 @@ export function GuruGasingTab({
         </div>
       )}
 
-      {/* Lightbox for student work image */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
-          onClick={() => setLightboxUrl('')}
-        >
-          <div className="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden p-2">
-            <button
-              type="button"
-              onClick={() => setLightboxUrl('')}
-              className="absolute top-3 right-3 p-2 rounded-full bg-slate-900/80 text-white hover:bg-slate-900 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <img
-              src={lightboxUrl}
-              alt="Perbesaran Foto Pekerjaan Siswa"
-              referrerPolicy="no-referrer"
-              className="w-full max-h-[85vh] object-contain"
-            />
-          </div>
-        </div>
+      {/* Interactive GASING Photo Annotation Modal */}
+      {annotatingTarget && (
+        <GasingAnnotationModal
+          row={annotatingTarget.row}
+          soal={soalMap.get(annotatingTarget.row.id_soal)}
+          initialSkor={
+            scoreDrafts[annotatingTarget.rowKey] !== undefined
+              ? scoreDrafts[annotatingTarget.rowKey]
+              : annotatingTarget.row.skor !== ''
+                ? String(annotatingTarget.row.skor)
+                : ''
+          }
+          initialNote={
+            noteDrafts[annotatingTarget.rowKey] !== undefined
+              ? noteDrafts[annotatingTarget.rowKey]
+              : annotatingTarget.row.catatan_guru
+          }
+          initialStrokes={getSavedGasingAnnotation(annotatingTarget.row)?.strokes || []}
+          onSyncDraft={(skor, note) => {
+            const key = annotatingTarget.rowKey;
+            setScoreDrafts((prev) => ({ ...prev, [key]: skor }));
+            setNoteDrafts((prev) => ({ ...prev, [key]: note }));
+          }}
+          onSavePenilaian={async (updated, artifact) => {
+            const ok = await onSaveKoreksiGasing(updated, artifact);
+            setAnnotatingTarget((prev) => (prev ? { ...prev, row: updated } : null));
+            return ok;
+          }}
+          onClose={() => setAnnotatingTarget(null)}
+        />
       )}
 
       {/* Edit / Add Soal GASING Modal */}

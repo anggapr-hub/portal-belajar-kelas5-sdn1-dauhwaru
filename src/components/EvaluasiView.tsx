@@ -25,17 +25,15 @@ import {
 import { postGasAction } from '../services/gasApi';
 import {
   buildTanggalLahir,
-  formatTanggalIndo,
   formatTimestampIndo,
   gradeSingleObjectiveItem,
   hasOpenEndedQuestions,
   isEssayType,
-  normalizeDateMatch,
   parseDetailJawaban,
   shuffleArray,
   stringifyDetailJawaban,
 } from '../utils/helpers';
-import { PortalFooter, StudentSubHeader } from './PortalChrome';
+import { BackToHomeBar, PortalFooter, StudentSubHeader } from './PortalChrome';
 import { StudentIdentityForm } from './StudentIdentityForm';
 
 interface EvaluasiViewProps {
@@ -105,7 +103,6 @@ export function EvaluasiView({
   // Check results filter state
   const [cekNama, setCekNama] = useState('');
   const [cekAbsen, setCekAbsen] = useState('');
-  const [cekTglLahir, setCekTglLahir] = useState('');
   const [inspectedResult, setInspectedResult] = useState<HasilUjianRow | null>(null);
 
   const lastViolationRef = useRef<number>(0);
@@ -469,19 +466,17 @@ export function EvaluasiView({
   const filteredCekResults = useMemo(() => {
     const n = cekNama.toLowerCase().trim();
     const a = cekAbsen.trim();
-    const t = normalizeDateMatch(cekTglLahir);
 
-    if (!n && !a && !t) return hasilUjian.slice().reverse();
+    if (!n && !a) return hasilUjian.slice().reverse();
 
     return hasilUjian
       .filter((r) => {
         if (n && !r.nama_siswa.toLowerCase().includes(n)) return false;
         if (a && r.no_absen.trim() !== a) return false;
-        if (t && normalizeDateMatch(r.tanggal_lahir) !== t) return false;
         return true;
       })
       .reverse();
-  }, [cekAbsen, cekNama, cekTglLahir, hasilUjian]);
+  }, [cekAbsen, cekNama, hasilUjian]);
 
   const renderResultDetail = (result: HasilUjianRow) => {
     const parsed = parseDetailJawaban(result.detail_jawaban);
@@ -494,7 +489,7 @@ export function EvaluasiView({
             </div>
             <h2 className="text-xl font-bold text-slate-900">{result.nama_siswa}</h2>
             <div className="text-xs text-slate-600 mt-0.5">
-              No. Absen {result.no_absen} · Lahir {formatTanggalIndo(result.tanggal_lahir)}
+              No. Absen {result.no_absen}
               {parsed.nisn ? ` · NISN ${parsed.nisn}` : ''}
             </div>
           </div>
@@ -1215,7 +1210,7 @@ export function EvaluasiView({
                   <h2 className="text-lg font-bold text-slate-900">
                     Cari &amp; Cek Hasil Evaluasi Saya
                   </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-600 mb-1">
                         Nama Siswa
@@ -1241,17 +1236,6 @@ export function EvaluasiView({
                         onChange={(e) => setCekAbsen(e.target.value)}
                         placeholder="Contoh: 12"
                         className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:outline-none tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Tanggal Lahir
-                      </label>
-                      <input
-                        type="date"
-                        value={cekTglLahir}
-                        onChange={(e) => setCekTglLahir(e.target.value)}
-                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1343,6 +1327,8 @@ export function EvaluasiView({
           </div>
         )}
       </main>
+
+      {!examQuestions && <BackToHomeBar onBack={onBack} maxWidthClass="max-w-5xl" />}
 
       <PortalFooter />
     </div>

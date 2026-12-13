@@ -120,7 +120,6 @@ export function ConnectionStatusStrip({
 export function StudentSubHeader({
   title,
   subtitle,
-  onBack,
   connectionMode,
   isRefreshing,
   onRefresh,
@@ -129,7 +128,7 @@ export function StudentSubHeader({
 }: {
   title: string;
   subtitle?: string;
-  onBack: () => void;
+  onBack?: () => void;
   connectionMode: ConnectionMode;
   isRefreshing: boolean;
   onRefresh: () => void;
@@ -138,17 +137,12 @@ export function StudentSubHeader({
 }) {
   return (
     <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
-      {/* Top Utility Bar: Back navigation + Sync Status */}
+      {/* Top Utility Bar: Sync Status (without top Back button) */}
       <div className="bg-slate-50/90 border-b border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            <span>Kembali ke Halaman Utama</span>
-          </button>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-xs font-medium text-slate-500">
+            SD Negeri 1 Dauh Waru · Kelas 5
+          </span>
 
           <ConnectionStatusStrip
             connectionMode={connectionMode}
@@ -169,6 +163,29 @@ export function StudentSubHeader({
         </div>
       </div>
     </header>
+  );
+}
+
+export function BackToHomeBar({
+  onBack,
+}: {
+  onBack: () => void;
+  maxWidthClass?: string;
+}) {
+  return (
+    <>
+      <div className="no-print h-14 sm:h-4" aria-hidden="true" />
+      <div className="no-print fixed bottom-4 left-4 sm:bottom-5 sm:left-6 z-40 pointer-events-none">
+        <button
+          type="button"
+          onClick={onBack}
+          className="pointer-events-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-slate-900/92 backdrop-blur-md text-white hover:bg-slate-900 hover:-translate-y-0.5 active:scale-[0.98] text-xs font-semibold shadow-lg shadow-slate-900/15 ring-1 ring-white/15 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap"
+        >
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>Kembali ke Halaman Utama</span>
+        </button>
+      </div>
+    </>
   );
 }
 

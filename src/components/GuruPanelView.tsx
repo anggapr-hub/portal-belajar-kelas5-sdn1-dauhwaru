@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft,
+  ArrowRight,
   BookOpen,
   ClipboardCheck,
   Code2,
   Copy,
   Download,
   FileSpreadsheet,
+  FolderLock,
   KeyRound,
   Lock,
   RefreshCw,
@@ -21,6 +22,7 @@ import {
   AppSettings,
   BankSoalRow,
   ConnectionMode,
+  GasingAnnotationArtifact,
   HasilGasingRow,
   HasilUjianRow,
   KisiKisiRow,
@@ -29,21 +31,27 @@ import {
   SoalGasingRow,
 } from '../types/portal';
 import {
+  getAdminDocsPin,
   getHasilRowKey,
   markHasilRowsDeleted,
   postGasAction,
+  saveGasingCorrectionLocal,
   saveKoreksiOverride,
+  saveSignatoriesLocal,
   settingsToRows,
 } from '../services/gasApi';
 import { downloadTextFile } from '../utils/helpers';
 import { DocReportSpec } from '../utils/docExport';
-import { ConnectionStatusStrip, PortalFooter, SchoolLogo } from './PortalChrome';
+import { BackToHomeBar, ConnectionStatusStrip, PortalFooter, SchoolLogo } from './PortalChrome';
 import { DocPreviewModal } from './DocPreviewModal';
 import { GuruRekapTab } from './guru/GuruRekapTab';
 import { GuruKoreksiUraianTab } from './guru/GuruKoreksiUraianTab';
 import { GuruGasingTab } from './guru/GuruGasingTab';
 import { GuruAnalisisTab } from './guru/GuruAnalisisTab';
 import { GuruBankSoalTab, GuruKisiKisiTab, GuruMateriTab } from './guru/GuruCrudTabs';
+import { GuruAdministrasiTab } from './guru/GuruAdministrasiTab';
+
+type GuruMode = 'penilaian' | 'administrasi';
 
 type GuruTabId =
   | 'rekap'
@@ -110,7 +118,9 @@ export function GuruPanelView({
   onUpdateDb,
   errorMessage,
 }: GuruPanelViewProps) {
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [activeMode, setActiveMode] = useState<GuruMode>('penilaian');
+  const [penilaianUnlocked, setPenilaianUnlocked] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [activeTab, setActiveTab] = useState<GuruTabId>('rekap');
@@ -119,6 +129,14 @@ export function GuruPanelView({
   const [tokenEvaluasiDraft, setTokenEvaluasiDraft] = useState(settings.token_evaluasi || '');
   const [previewDocSpec, setPreviewDocSpec] = useState<DocReportSpec | null>(null);
   const [toastMsg, setToastMsg] = useState('');
+  const tabSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const handleNavigateKpiCard = (tabId: GuruTabId) => {
+    setActiveTab(tabId);
+    window.setTimeout(() => {
+      tabSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   useEffect(() => {
     setKktpDraft(String(settings.kktp));
@@ -179,23 +197,110 @@ export function GuruPanelView({
     setTimeout(() => setToastMsg(''), 3500);
   };
 
+  const isCurrentModeUnlocked =
+    activeMode === 'penilaian' ? penilaianUnlocked : adminUnlocked;
+
+  const handleSelectMode = (nextMode: GuruMode) => {
+    setActiveMode(nextMode);
+    setPinInput('');
+    setPinError('');
+  };
+
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === settings.pin_guru.trim()) {
-      setIsUnlocked(true);
+    const entered = pinInput.trim();
+    if (activeMode === 'penilaian') {
+      if (entered === settings.pin_guru.trim()) {
+        setPenilaianUnlocked(true);
+        setPinInput('');
+        setPinError('');
+        setKktpDraft(String(settings.kktp));
+      } else {
+        setPinError('PIN Panel Guru tidak sesuai. Periksa kembali PIN pada sheet Pengaturan.');
+      }
+      return;
+    }
+
+    if (entered === getAdminDocsPin()) {
+      setAdminUnlocked(true);
+      setPinInput('');
       setPinError('');
-      setKktpDraft(String(settings.kktp));
     } else {
-      setPinError('PIN Panel Guru salah. Periksa kembali PIN pada sheet Pengaturan.');
+      setPinError('PIN Administrasi Guru tidak sesuai. Silakan periksa kembali PIN Administrasi Anda.');
     }
   };
 
-  const saveSettingsPartial = async (patch: Partial<AppSettings>, label = 'Pengaturan') => {
+  const handleVerifyAdminPin = (candidate: string): boolean => {
+    if (candidate.trim() === getAdminDocsPin()) {
+      setAdminUnlocked(true);
+      return true;
+    }
+    return false;
+  };
+
+  const handleLockAdminTab = () => {
+    setAdminUnlocked(false);
+    setPinInput('');
+    setPinError('');
+    flashToast('Akses dokumen Administrasi Guru dikunci kembali.');
+  };
+
+  const handleReturnToAccessGate = () => {
+    setPenilaianUnlocked(false);
+    setAdminUnlocked(false);
+    setPinInput('');
+    setPinError('');
+  };
+
+  const saveSettingsPartial = async (
+    patch: Partial<AppSettings>,
+    label = 'Pengaturan'
+  ): Promise<boolean> => {
     const nextSettings: AppSettings = { ...settings, ...patch };
     const nextRows = settingsToRows(nextSettings);
+    const hasSignatoryChange =
+      patch.nama_kepsek !== undefined ||
+      patch.nip_kepsek !== undefined ||
+      patch.nama_guru !== undefined ||
+      patch.nip_guru !== undefined;
+
+    if (hasSignatoryChange) {
+      saveSignatoriesLocal({
+        nama_kepsek: nextSettings.nama_kepsek,
+        nip_kepsek: nextSettings.nip_kepsek,
+        nama_guru: nextSettings.nama_guru,
+        nip_guru: nextSettings.nip_guru,
+        savedToServer: false,
+      });
+    }
+
     onUpdateDb((prev) => ({ ...prev, Pengaturan: nextRows }));
-    const res = await postGasAction('saveSettings', { rows: nextRows }, connectionMode === 'live');
-    flashToast(res.ok ? `${label} berhasil disimpan.` : res.message || 'Gagal menyimpan pengaturan.');
+    const res = await postGasAction(
+      'saveSettings',
+      { rows: nextRows, ...nextSettings },
+      connectionMode === 'live'
+    );
+
+    if (hasSignatoryChange && res.ok && connectionMode === 'live') {
+      saveSignatoriesLocal({
+        nama_kepsek: nextSettings.nama_kepsek,
+        nip_kepsek: nextSettings.nip_kepsek,
+        nama_guru: nextSettings.nama_guru,
+        nip_guru: nextSettings.nip_guru,
+        savedToServer: true,
+      });
+    }
+
+    flashToast(
+      res.ok
+        ? connectionMode === 'live'
+          ? `${label} berhasil disimpan permanen ke server & browser.`
+          : `${label} tersimpan ke cadangan lokal browser.`
+        : hasSignatoryChange
+          ? `${label} dicadangkan di browser (${res.message || 'server belum merespons'}).`
+          : res.message || 'Gagal menyimpan pengaturan.'
+    );
+    return res.ok;
   };
 
   const handleUpdateKktp = () => {
@@ -323,7 +428,11 @@ export function GuruPanelView({
     return res.ok;
   };
 
-  const handleSaveKoreksiGasing = async (updated: HasilGasingRow): Promise<boolean> => {
+  const handleSaveKoreksiGasing = async (
+    updated: HasilGasingRow,
+    artifact?: GasingAnnotationArtifact
+  ): Promise<boolean> => {
+    saveGasingCorrectionLocal(updated, artifact);
     onUpdateDb((prev) => ({
       ...prev,
       HasilGasing: prev.HasilGasing.map((r) =>
@@ -339,14 +448,20 @@ export function GuruPanelView({
       {
         timestamp: updated.timestamp,
         nama_siswa: updated.nama_siswa,
+        no_absen: updated.no_absen,
         id_soal: updated.id_soal,
         skor: updated.skor,
         catatan_guru: updated.catatan_guru,
         status: 'Sudah Dinilai',
+        has_annotation: Boolean(artifact?.overlayDataUrl || artifact?.compositeDataUrl),
       },
       connectionMode === 'live'
     );
-    flashToast(res.ok ? 'Nilai Matematika GASING disimpan.' : res.message || 'Gagal menyimpan.');
+    flashToast(
+      res.ok
+        ? 'Nilai & hasil coretan Matematika GASING disimpan.'
+        : res.message || 'Gagal menyimpan ke server.'
+    );
     return res.ok;
   };
 
@@ -400,56 +515,121 @@ export function GuruPanelView({
     return true;
   };
 
-  if (!isUnlocked) {
+  if (!isCurrentModeUnlocked) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50">
-        <header className="bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs sm:text-sm font-medium whitespace-nowrap cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Halaman Utama</span>
-          </button>
-          <ConnectionStatusStrip
-            connectionMode={connectionMode}
-            isRefreshing={isRefreshing}
-            lastSyncedAt={lastSyncedAt}
-            onRefresh={onRefresh}
-            errorMessage={errorMessage}
-          />
+        <header className="bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <SchoolLogo className="w-7 h-7" />
+              <span className="text-xs sm:text-sm font-bold text-slate-800">
+                Panel Guru · SD Negeri 1 Dauh Waru
+              </span>
+            </div>
+            <ConnectionStatusStrip
+              connectionMode={connectionMode}
+              isRefreshing={isRefreshing}
+              lastSyncedAt={lastSyncedAt}
+              onRefresh={onRefresh}
+              errorMessage={errorMessage}
+            />
+          </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-emerald-50/40 to-sky-50/50">
+        <main className="flex-1 flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-emerald-50/40 to-sky-50/50">
           <motion.form
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
             onSubmit={handleUnlock}
-            className="bg-white border border-slate-200/90 rounded-2xl max-w-md w-full p-6 sm:p-8 space-y-5 shadow-md shadow-slate-200/60"
+            className="bg-white border border-slate-200/90 rounded-2xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-md shadow-slate-200/60"
           >
             <div className="flex items-center gap-3.5">
               <SchoolLogo className="w-12 h-12 shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  <Lock className="w-3.5 h-3.5" /> Akses Terproteksi
+                  <Lock className="w-3.5 h-3.5" /> Akses Terproteksi PIN
                 </div>
                 <h1 className="text-lg font-bold text-slate-900">Panel Guru</h1>
-                <p className="text-xs text-slate-500">SD Negeri 1 Dauh Waru · Kelas 5</p>
+                <p className="text-xs text-slate-500">
+                  Administrasi guru, rekap nilai, koreksi uraian &amp; GASING, bank soal, kisi-kisi
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 p-3.5 text-xs text-amber-950 leading-relaxed">
+              {activeMode === 'administrasi'
+                ? 'Mohon maaf, akses dokumen Administrasi Guru bersifat terbatas dan hanya dapat dibuka oleh guru yang memiliki PIN. Apabila Anda memerlukan dokumen terkait, silakan menghubungi guru yang bersangkutan secara langsung.'
+                : 'Mohon maaf, akses Panel Guru bersifat terbatas dan hanya dapat dibuka oleh guru yang memiliki PIN. Apabila Anda memerlukan informasi atau dokumen terkait, silakan menghubungi guru yang bersangkutan secara langsung.'}
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-bold text-slate-700">
+                Pilih Tujuan Akses
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('penilaian')}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    activeMode === 'penilaian'
+                      ? 'border-sky-600 bg-sky-50/80 ring-1 ring-sky-600'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <ClipboardCheck
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      activeMode === 'penilaian' ? 'text-sky-700' : 'text-slate-500'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">Panel Guru</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Rekap nilai, koreksi uraian &amp; GASING, bank soal, kisi-kisi
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('administrasi')}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    activeMode === 'administrasi'
+                      ? 'border-emerald-600 bg-emerald-50/80 ring-1 ring-emerald-600'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <FolderLock
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      activeMode === 'administrasi' ? 'text-emerald-700' : 'text-slate-500'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">Akses Administrasi Guru</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Tautan file &amp; folder Google Drive (PIN khusus)
+                    </div>
+                  </div>
+                </button>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Masukkan PIN Panel Guru
+                {activeMode === 'administrasi'
+                  ? 'Masukkan PIN Administrasi Guru'
+                  : 'Masukkan PIN Panel Guru'}
               </label>
               <input
                 type="password"
                 inputMode="numeric"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="PIN dari sheet Pengaturan"
+                placeholder={
+                  activeMode === 'administrasi'
+                    ? 'PIN khusus Administrasi Guru...'
+                    : 'PIN dari sheet Pengaturan...'
+                }
                 required
                 autoFocus
                 className="w-full px-4 py-2.5 text-base rounded-xl border border-slate-200 focus:border-slate-900 focus:outline-none font-mono-tabular tracking-widest"
@@ -460,11 +640,19 @@ export function GuruPanelView({
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800 transition-colors cursor-pointer"
+              className={`w-full py-2.5 rounded-xl text-white text-sm font-bold transition-colors cursor-pointer ${
+                activeMode === 'administrasi'
+                  ? 'bg-emerald-700 hover:bg-emerald-800'
+                  : 'bg-slate-900 hover:bg-slate-800'
+              }`}
             >
-              Masuk ke Panel Guru
+              {activeMode === 'administrasi'
+                ? 'Verifikasi PIN & Buka Administrasi Guru'
+                : 'Verifikasi PIN & Masuk Panel Guru'}
             </button>
           </motion.form>
+
+          <BackToHomeBar onBack={onBack} maxWidthClass="max-w-lg" />
         </main>
 
         <PortalFooter />
@@ -489,21 +677,31 @@ export function GuruPanelView({
         {/* Top Utility Bar */}
         <div className="bg-slate-50/90 border-b border-slate-200/70">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {activeMode === 'penilaian' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCodeModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Code2 className="w-3.5 h-3.5" /> Code.gs
+                </button>
+              )}
+              {activeMode === 'administrasi' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectMode('penilaian')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                >
+                  ← Kembali ke Panel Guru
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onBack}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Kembali ke Halaman Utama</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCodeModal(true)}
+                onClick={handleReturnToAccessGate}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
               >
-                <Code2 className="w-3.5 h-3.5" /> Code.gs
+                <Lock className="w-3.5 h-3.5" /> Kembali ke Pilihan Akses
               </button>
             </div>
 
@@ -522,86 +720,187 @@ export function GuruPanelView({
           <SchoolLogo className="w-9 h-9 shrink-0" />
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-              Panel Guru · Kelas 5 SD Negeri 1 Dauh Waru
+              {activeMode === 'administrasi'
+                ? 'Administrasi Guru · Kelas 5 SD Negeri 1 Dauh Waru'
+                : 'Panel Guru · Kelas 5 SD Negeri 1 Dauh Waru'}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Sinkronisasi otomatis Google Spreadsheet · Unduhan ber-KOP Sekolah
+              {activeMode === 'administrasi'
+                ? 'Ruang khusus dokumen & tautan Google Drive guru (terproteksi PIN Administrasi)'
+                : 'Administrasi guru, rekap nilai, koreksi uraian & GASING, bank soal, kisi-kisi'}
             </p>
           </div>
         </div>
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        {/* Dynamic Teacher Overview KPI Strip */}
+        {activeMode === 'penilaian' ? (
+          <section className="no-print">
+            <button
+              type="button"
+              onClick={() => handleSelectMode('administrasi')}
+              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-teal-50/70 hover:border-emerald-400 hover:shadow-xs text-left transition-all cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white shrink-0">
+                  <FolderLock className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 leading-snug">
+                    Akses Administrasi Guru
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    Kelola tautan file &amp; folder Google Drive guru (terproteksi PIN khusus)
+                  </div>
+                </div>
+              </div>
+              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0 whitespace-nowrap self-start sm:self-center">
+                Buka Administrasi <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          </section>
+        ) : (
+          <section className="no-print">
+            <button
+              type="button"
+              onClick={() => handleSelectMode('penilaian')}
+              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-indigo-50/70 hover:border-sky-400 hover:shadow-xs text-left transition-all cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-sky-600 text-white shrink-0">
+                  <ClipboardCheck className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 leading-snug">
+                    Akses Penilaian Siswa
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    Buka 4 kartu ringkasan (Materi Belajar, Bank Soal &amp; Kisi, Hasil Evaluasi, Matematika GASING) &amp; koreksi nilai
+                  </div>
+                </div>
+              </div>
+              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold shrink-0 whitespace-nowrap self-start sm:self-center">
+                Buka Penilaian <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          </section>
+        )}
+
+        {toastMsg && (
+          <div className="no-print px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+            {toastMsg}
+          </div>
+        )}
+
+        {activeMode === 'administrasi' ? (
+          <GuruAdministrasiTab
+            isPinVerified={adminUnlocked}
+            onVerifyPin={handleVerifyAdminPin}
+            onLockAdminTab={handleLockAdminTab}
+            onNotify={flashToast}
+          />
+        ) : (
+          <>
+            {/* Dynamic Clickable Teacher Overview KPI Strip */}
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
         >
-          <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-medium text-emerald-100 uppercase tracking-wider">
+          <button
+            type="button"
+            onClick={() => handleNavigateKpiCard('materi')}
+            className={`group text-left bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+              activeTab === 'materi' ? 'ring-2 ring-offset-2 ring-emerald-700' : ''
+            }`}
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">
                 Materi Belajar
               </p>
               <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalMateri}</p>
-              <p className="text-xs text-emerald-100/90 mt-1">Tersinkron ke Ruang Belajar</p>
+              <p className="text-xs text-emerald-50/90 mt-1">Tersinkron ke Ruang Belajar</p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
+                Kelola Materi <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 shrink-0">
-              <BookOpen className="w-4 h-4 text-white" />
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
+              <BookOpen className="w-5 h-5 text-white" />
             </span>
-          </div>
+          </button>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <button
+            type="button"
+            onClick={() => handleNavigateKpiCard('bank_soal')}
+            className={`group text-left bg-gradient-to-br from-sky-600 to-blue-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+              activeTab === 'bank_soal' ? 'ring-2 ring-offset-2 ring-blue-700' : ''
+            }`}
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-sky-100 uppercase tracking-wider">
                 Bank Soal &amp; Kisi
               </p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
-                {kpiStats.totalSoal}
-              </p>
-              <p className="text-xs text-slate-500 mt-1 tabular-nums">
+              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalSoal}</p>
+              <p className="text-xs text-sky-50/90 mt-1 tabular-nums">
                 {kpiStats.totalKisi} indikator kisi-kisi
               </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
+                Buka Bank Soal <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-50 text-sky-700 shrink-0">
-              <FileSpreadsheet className="w-4 h-4" />
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
+              <FileSpreadsheet className="w-5 h-5 text-white" />
             </span>
-          </div>
+          </button>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <button
+            type="button"
+            onClick={() => handleNavigateKpiCard('rekap')}
+            className={`group text-left bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 ${
+              activeTab === 'rekap' ? 'ring-2 ring-offset-2 ring-indigo-700' : ''
+            }`}
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-indigo-100 uppercase tracking-wider">
                 Hasil Evaluasi
               </p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
-                {kpiStats.totalHasil}
-              </p>
-              <p className="text-xs text-slate-500 mt-1 tabular-nums">
+              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalHasil}</p>
+              <p className="text-xs text-indigo-50/90 mt-1 tabular-nums">
                 Rata-rata {kpiStats.avgScore} · {kpiStats.pendingUraian} menunggu uraian
               </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
+                Lihat Rekap Nilai <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 shrink-0">
-              <ClipboardCheck className="w-4 h-4" />
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
+              <ClipboardCheck className="w-5 h-5 text-white" />
             </span>
-          </div>
+          </button>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <button
+            type="button"
+            onClick={() => handleNavigateKpiCard('gasing')}
+            className={`group text-left bg-gradient-to-br from-amber-600 to-orange-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 ${
+              activeTab === 'gasing' ? 'ring-2 ring-offset-2 ring-orange-700' : ''
+            }`}
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-amber-100 uppercase tracking-wider">
                 Matematika GASING
               </p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">
-                {kpiStats.totalGasingHasil}
-              </p>
-              <p className="text-xs text-amber-700 font-medium mt-1 tabular-nums">
+              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalGasingHasil}</p>
+              <p className="text-xs text-amber-50/95 mt-1 tabular-nums">
                 {kpiStats.pendingGasing} menunggu koreksi foto
               </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
+                Koreksi Foto GASING <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-amber-50 text-amber-700 shrink-0">
-              <Sparkles className="w-4 h-4" />
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
+              <Sparkles className="w-5 h-5 text-white" />
             </span>
-          </div>
+          </button>
         </motion.section>
 
         {/* Top Settings Control Strip */}
@@ -706,43 +1005,43 @@ export function GuruPanelView({
             </div>
           </div>
 
-          {toastMsg && (
-            <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-              {toastMsg}
-            </div>
-          )}
         </section>
-
-        {/* Sub-Tabs Navigation */}
-        <nav className="no-print flex items-center gap-1.5 overflow-x-auto pb-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === t.id
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-
-        {/* Tab Viewports */}
-        {activeTab === 'rekap' && (
-          <GuruRekapTab
-            hasilUjian={db.HasilUjian}
-            bankSoal={db.BankSoal}
-            settings={settings}
-            onSaveSignatories={(patch) => saveSettingsPartial(patch, 'Identitas Pengesahan')}
-            onDeleteHasil={handleDeleteHasilUjian}
-            onUpdateKoreksi={handleUpdateKoreksiUjian}
-            onPreviewDoc={setPreviewDocSpec}
-          />
+          </>
         )}
+
+        {activeMode === 'penilaian' && (
+        <div ref={tabSectionRef} className="scroll-mt-28 space-y-5">
+          <nav className="no-print flex items-center gap-1.5 overflow-x-auto pb-1">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Tab Viewports */}
+          {activeTab === 'rekap' && (
+            <GuruRekapTab
+              hasilUjian={db.HasilUjian}
+              bankSoal={db.BankSoal}
+              settings={settings}
+              connectionMode={connectionMode}
+              pengaturanRows={db.Pengaturan}
+              onSaveSignatories={(patch) => saveSettingsPartial(patch, 'Identitas Pengesahan')}
+              onDeleteHasil={handleDeleteHasilUjian}
+              onUpdateKoreksi={handleUpdateKoreksiUjian}
+              onPreviewDoc={setPreviewDocSpec}
+            />
+          )}
 
         {activeTab === 'koreksi_uraian' && (
           <GuruKoreksiUraianTab
@@ -760,7 +1059,9 @@ export function GuruPanelView({
             settings={settings}
             onSaveKoreksiGasing={handleSaveKoreksiGasing}
             onSaveSoalGasingList={(next: SoalGasingRow[]) => replaceSheetHelper('SoalGasing', next)}
-            onSaveTokenGasing={(tok) => saveSettingsPartial({ token_gasing: tok }, 'Token GASING')}
+            onSaveTokenGasing={async (tok) => {
+              await saveSettingsPartial({ token_gasing: tok }, 'Token GASING');
+            }}
             onPreviewDoc={setPreviewDocSpec}
           />
         )}
@@ -800,7 +1101,11 @@ export function GuruPanelView({
             onPreviewDoc={setPreviewDocSpec}
           />
         )}
+        </div>
+        )}
       </main>
+
+      <BackToHomeBar onBack={onBack} maxWidthClass="max-w-7xl" />
 
       {/* KOP Sekolah Document Preview Modal */}
       <DocPreviewModal

@@ -105,6 +105,25 @@ export interface SoalGasingRow {
   status_aktif: string;
 }
 
+export interface GasingStrokePoint {
+  x: number;
+  y: number;
+}
+
+export interface GasingStroke {
+  tool: 'pen' | 'eraser';
+  color: string;
+  size: number;
+  points: GasingStrokePoint[];
+}
+
+export interface GasingAnnotationArtifact {
+  compositeDataUrl?: string;
+  overlayDataUrl?: string;
+  strokes?: GasingStroke[];
+  updatedAt?: string;
+}
+
 export interface HasilGasingRow {
   timestamp: string;
   nama_siswa: string;
@@ -115,6 +134,8 @@ export interface HasilGasingRow {
   skor: number | string;
   catatan_guru: string;
   status: string;
+  annotated_composite_url?: string;
+  annotated_overlay_url?: string;
 }
 
 export interface PortalDatabase {
@@ -138,4 +159,13 @@ export interface StudentIdentity {
   tanggal: string;
   bulan: string;
   tahun: string;
+}
+
+export interface GuruAdminDocItem {
+  id: string;
+  judul: string;
+  kategori: string;
+  url_drive: string;
+  catatan: string;
+  updated_at: string;
 }

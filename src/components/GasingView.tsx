@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
   ExternalLink,
   Image as ImageIcon,
   KeyRound,
+  Maximize2,
   Search,
   Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -16,18 +18,32 @@ import {
   SoalGasingRow,
   StudentIdentity,
 } from '../types/portal';
-import { postGasAction } from '../services/gasApi';
+import {
+  SavedGasingCorrectionEntry,
+  getGasingFallbackKey,
+  getGasingRowKey,
+  getSavedGasingAnnotation,
+  loadAllGasingAnnotationsFromIdb,
+  postGasAction,
+} from '../services/gasApi';
 import {
   buildTanggalLahir,
   compressImageFile,
-  formatTanggalIndo,
   formatTimestampIndo,
-  normalizeDateMatch,
   resolveDriveImageUrl,
   shuffleArray,
 } from '../utils/helpers';
-import { GasingLogo, PortalFooter, StudentSubHeader } from './PortalChrome';
+import { BackToHomeBar, GasingLogo, PortalFooter, StudentSubHeader } from './PortalChrome';
 import { StudentIdentityForm } from './StudentIdentityForm';
+
+interface GasingPhotoInspection {
+  namaSiswa: string;
+  title: string;
+  compositeSrc: string;
+  overlaySrc: string;
+  originalSrc: string;
+  driveUrl: string;
+}
 
 interface GasingViewProps {
   soalGasing: SoalGasingRow[];
@@ -84,10 +100,27 @@ export function GasingView({
   const [formError, setFormError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState<HasilGasingRow | null>(null);
 
-  // Cek hasil filter
+  // Cek hasil filter & annotation cache
   const [cekNama, setCekNama] = useState('');
   const [cekAbsen, setCekAbsen] = useState('');
-  const [cekTglLahir, setCekTglLahir] = useState('');
+  const [idbAnnotations, setIdbAnnotations] = useState<
+    Record<string, SavedGasingCorrectionEntry>
+  >({});
+  const [showOriginalMap, setShowOriginalMap] = useState<Record<string, boolean>>({});
+  const [failedPhotoMap, setFailedPhotoMap] = useState<Record<string, boolean>>({});
+  const [inspectedPhoto, setInspectedPhoto] = useState<GasingPhotoInspection | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadAllGasingAnnotationsFromIdb().then((map) => {
+      if (active && map && Object.keys(map).length > 0) {
+        setIdbAnnotations(map);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasilGasing]);
 
   const effectiveSelectedId =
     selectedSoalId && activeExercises.some((s) => s.id_soal === selectedSoalId)
@@ -193,19 +226,17 @@ export function GasingView({
   const filteredHasil = useMemo(() => {
     const n = cekNama.toLowerCase().trim();
     const a = cekAbsen.trim();
-    const t = normalizeDateMatch(cekTglLahir);
 
-    if (!n && !a && !t) return hasilGasing.slice().reverse();
+    if (!n && !a) return hasilGasing.slice().reverse();
 
     return hasilGasing
       .filter((r) => {
         if (n && !r.nama_siswa.toLowerCase().includes(n)) return false;
         if (a && r.no_absen.trim() !== a) return false;
-        if (t && normalizeDateMatch(r.tanggal_lahir) !== t) return false;
         return true;
       })
       .reverse();
-  }, [cekAbsen, cekNama, cekTglLahir, hasilGasing]);
+  }, [cekAbsen, cekNama, hasilGasing]);
 
   const soalLookup = useMemo(() => {
     const map = new Map<string, SoalGasingRow>();
@@ -455,7 +486,7 @@ export function GasingView({
           <div className="space-y-6">
             <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
               <h3 className="text-lg font-bold text-slate-900">Cek Hasil Koreksi Matematika GASING</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Nama Siswa</label>
                   <div className="relative">
@@ -479,15 +510,6 @@ export function GasingView({
                     className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none tabular-nums"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Tanggal Lahir</label>
-                  <input
-                    type="date"
-                    value={cekTglLahir}
-                    onChange={(e) => setCekTglLahir(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
               </div>
             </section>
 
@@ -500,6 +522,32 @@ export function GasingView({
                 {filteredHasil.map((row, idx) => {
                   const soal = soalLookup.get(row.id_soal);
                   const photoUrl = resolveDriveImageUrl(row.link_foto_kerja);
+                  const rowKey = getGasingRowKey(row);
+                  const fallbackKey = getGasingFallbackKey(row);
+                  const localSaved = getSavedGasingAnnotation(row);
+                  const idbSaved = idbAnnotations[rowKey] || idbAnnotations[fallbackKey];
+
+                  const compositeSrc =
+                    row.annotated_composite_url ||
+                    idbSaved?.compositeDataUrl ||
+                    localSaved?.compositeDataUrl ||
+                    '';
+                  const overlaySrc =
+                    row.annotated_overlay_url ||
+                    idbSaved?.overlayDataUrl ||
+                    localSaved?.overlayDataUrl ||
+                    '';
+                  const hasAnnotation = Boolean(compositeSrc || overlaySrc);
+                  const showingOriginal = Boolean(showOriginalMap[`${rowKey}-${idx}`]);
+                  const originalFailed = Boolean(failedPhotoMap[`${rowKey}-${idx}`]);
+                  const activeOverlay = !showingOriginal ? overlaySrc : '';
+                  const activeImgSrc =
+                    !showingOriginal && compositeSrc
+                      ? compositeSrc
+                      : !originalFailed
+                        ? photoUrl
+                        : '';
+
                   return (
                     <article
                       key={`${row.timestamp}-${row.nama_siswa}-${idx}`}
@@ -513,9 +561,6 @@ export function GasingView({
                           <h4 className="text-base font-bold text-slate-900 mt-0.5">
                             {row.nama_siswa} (Absen {row.no_absen})
                           </h4>
-                          <div className="text-xs text-slate-500">
-                            Lahir: {formatTanggalIndo(row.tanggal_lahir)}
-                          </div>
                         </div>
                         <span
                           className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
@@ -528,29 +573,127 @@ export function GasingView({
                         </span>
                       </div>
 
-                      {photoUrl ? (
+                      {activeImgSrc || activeOverlay ? (
                         <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                          <img
-                            src={photoUrl}
-                            alt={`Foto pekerjaan ${row.nama_siswa}`}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-48 object-contain bg-white"
-                          />
-                          <div className="px-3 py-2 border-t border-slate-200 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInspectedPhoto({
+                                namaSiswa: `${row.nama_siswa} (Absen ${row.no_absen})`,
+                                title: soal?.judul_latihan || row.id_soal,
+                                compositeSrc: showingOriginal ? '' : compositeSrc,
+                                overlaySrc: showingOriginal ? '' : overlaySrc,
+                                originalSrc: photoUrl,
+                                driveUrl: row.link_foto_kerja,
+                              })
+                            }
+                            title="Klik untuk memperbesar hasil foto"
+                            className="group relative flex items-center justify-center w-full bg-white cursor-pointer overflow-hidden min-h-[12rem]"
+                          >
+                            <div className="relative inline-block max-w-full">
+                              {activeImgSrc ? (
+                                <img
+                                  src={activeImgSrc}
+                                  alt={
+                                    hasAnnotation && !showingOriginal
+                                      ? `Hasil coretan koreksi guru untuk ${row.nama_siswa}`
+                                      : `Foto pekerjaan ${row.nama_siswa}`
+                                  }
+                                  referrerPolicy="no-referrer"
+                                  onError={() => {
+                                    if (!(!showingOriginal && compositeSrc)) {
+                                      setFailedPhotoMap((prev) => ({
+                                        ...prev,
+                                        [`${rowKey}-${idx}`]: true,
+                                      }));
+                                    }
+                                  }}
+                                  className="block max-w-full h-52 w-auto object-contain bg-white transition-transform group-hover:scale-[1.01]"
+                                />
+                              ) : (
+                                <div className="w-72 h-52 bg-slate-50 flex items-center justify-center text-xs text-slate-500 px-4 text-center">
+                                  Lembar Coretan Koreksi Guru
+                                </div>
+                              )}
+                              {!showingOriginal && !compositeSrc && activeOverlay && (
+                                <img
+                                  src={activeOverlay}
+                                  alt="Coretan koreksi guru"
+                                  className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                                />
+                              )}
+                            </div>
+                          </button>
+
+                          <div className="px-3 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {hasAnnotation && (
+                                <span className="font-bold text-emerald-700">
+                                  {showingOriginal ? 'Foto Asli' : 'Hasil Coretan Guru'}
+                                </span>
+                              )}
+                              {hasAnnotation && photoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowOriginalMap((prev) => ({
+                                      ...prev,
+                                      [`${rowKey}-${idx}`]: !prev[`${rowKey}-${idx}`],
+                                    }))
+                                  }
+                                  className="px-2 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 font-medium cursor-pointer"
+                                >
+                                  {showingOriginal ? 'Lihat Coretan Guru' : 'Lihat Foto Asli'}
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-3 ml-auto">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setInspectedPhoto({
+                                    namaSiswa: `${row.nama_siswa} (Absen ${row.no_absen})`,
+                                    title: soal?.judul_latihan || row.id_soal,
+                                    compositeSrc: showingOriginal ? '' : compositeSrc,
+                                    overlaySrc: showingOriginal ? '' : overlaySrc,
+                                    originalSrc: photoUrl,
+                                    driveUrl: row.link_foto_kerja,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" /> Perbesar
+                              </button>
+                              {row.link_foto_kerja && (
+                                <a
+                                  href={row.link_foto_kerja}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+                                >
+                                  Buka Drive <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-2">
+                            <ImageIcon className="w-4 h-4 shrink-0" />
+                            <span>Foto tidak tersedia</span>
+                          </span>
+                          {row.link_foto_kerja && (
                             <a
                               href={row.link_foto_kerja}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
+                              className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline shrink-0"
                             >
-                              Buka Gambar Penuh <ExternalLink className="w-3.5 h-3.5" />
+                              Cek Tautan <ExternalLink className="w-3.5 h-3.5" />
                             </a>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs text-slate-500">
-                          <ImageIcon className="w-4 h-4" />
-                          <span>Foto tidak tersedia</span>
+                          )}
                         </div>
                       )}
 
@@ -576,6 +719,78 @@ export function GasingView({
           </div>
         )}
       </main>
+
+      {/* Enlarged Photo / Annotated Correction Inspection Modal */}
+      {inspectedPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setInspectedPhoto(null)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-slate-500">{inspectedPhoto.title}</div>
+                <h3 className="text-base font-bold text-slate-900 truncate">
+                  {inspectedPhoto.compositeSrc || inspectedPhoto.overlaySrc
+                    ? `Hasil Koreksi Guru — ${inspectedPhoto.namaSiswa}`
+                    : `Foto Pekerjaan — ${inspectedPhoto.namaSiswa}`}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                {inspectedPhoto.driveUrl && (
+                  <a
+                    href={inspectedPhoto.driveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-sky-700 hover:bg-sky-50 whitespace-nowrap"
+                  >
+                    Buka Gambar Penuh <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInspectedPhoto(null)}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                  aria-label="Tutup pratinjau"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-100 flex items-center justify-center overflow-auto flex-1">
+              <div className="relative inline-block max-w-full bg-white rounded-xl border border-slate-200 overflow-hidden">
+                {inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc ? (
+                  <img
+                    src={inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc}
+                    alt={`Hasil pekerjaan ${inspectedPhoto.namaSiswa}`}
+                    referrerPolicy="no-referrer"
+                    className="block max-w-full max-h-[72vh] w-auto h-auto object-contain"
+                  />
+                ) : (
+                  <div className="w-[min(80vw,560px)] h-80 flex items-center justify-center text-sm text-slate-500">
+                    Lembar Coretan Koreksi Guru
+                  </div>
+                )}
+                {!inspectedPhoto.compositeSrc && inspectedPhoto.overlaySrc && (
+                  <img
+                    src={inspectedPhoto.overlaySrc}
+                    alt="Coretan koreksi guru"
+                    className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <BackToHomeBar onBack={onBack} maxWidthClass="max-w-6xl" />
 
       <PortalFooter />
     </div>
