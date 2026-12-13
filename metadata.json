@@ -1,0 +1,6 @@
+{
+  "name": "Portal Belajar & Evaluasi SD Negeri 1 Dauh Waru · Kelas 5",
+  "description": "Portal Ruang Belajar, Evaluasi Pembelajaran (UH, SAS, SAT), dan Matematika GASING untuk Kelas 5 SD Negeri 1 Dauh Waru yang terhubung ke Google Spreadsheet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

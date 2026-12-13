@@ -1,0 +1,351 @@
+import {
+  AppSettings,
+  BankSoalRow,
+  HasilGasingRow,
+  HasilUjianRow,
+  KisiKisiRow,
+  MateriRow,
+  PengaturanRow,
+  PortalDatabase,
+  SoalGasingRow,
+} from '../types/portal';
+import { FALLBACK_PORTAL_DATA } from '../data/fallbackData';
+
+export const DEFAULT_GAS_URL =
+  'https://script.google.com/macros/s/AKfycbyAY3DUlb2hXlvBi7wv1xhvBjOy-GuwBFGxIfxMbdWbUfjjjPGecsdET_8Z9qwRWOJb/exec';
+
+const GAS_URL_STORAGE_KEY = 'sdn1_dauhwaru_gas_url_v2';
+
+export function getGasUrl(): string {
+  try {
+    const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
+    if (saved && saved.trim().startsWith('https://')) {
+      return saved.trim();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_GAS_URL;
+}
+
+export function setCustomGasUrl(url: string): void {
+  try {
+    if (!url.trim() || url.trim() === DEFAULT_GAS_URL) {
+      localStorage.removeItem(GAS_URL_STORAGE_KEY);
+    } else {
+      localStorage.setItem(GAS_URL_STORAGE_KEY, url.trim());
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function toStr(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  return String(val);
+}
+
+function toNum(val: unknown, fallback = 0): number {
+  if (val === null || val === undefined || val === '') return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeMateri(rows: unknown[]): MateriRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    id_materi: toStr(r?.id_materi),
+    mapel: toStr(r?.mapel),
+    judul: toStr(r?.judul),
+    ringkasan: toStr(r?.ringkasan),
+    isi_materi: toStr(r?.isi_materi),
+    semester: toStr(r?.semester),
+    link_materi: toStr(r?.link_materi),
+  }));
+}
+
+function normalizeBankSoal(rows: unknown[]): BankSoalRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    id_soal: toStr(r?.id_soal),
+    jenis_tes: toStr(r?.jenis_tes).toUpperCase(),
+    paket: toStr(r?.paket),
+    mapel: toStr(r?.mapel),
+    tipe_soal: toStr(r?.tipe_soal || 'PG').toUpperCase(),
+    pertanyaan: toStr(r?.pertanyaan),
+    opsi_a: toStr(r?.opsi_a),
+    opsi_b: toStr(r?.opsi_b),
+    opsi_c: toStr(r?.opsi_c),
+    opsi_d: toStr(r?.opsi_d),
+    kunci: toStr(r?.kunci),
+    bobot: toNum(r?.bobot, 10),
+    pembahasan: toStr(r?.pembahasan),
+    token: toStr(r?.token),
+  }));
+}
+
+const DELETED_HASIL_STORAGE_KEY = 'sdn1_dauhwaru_deleted_hasil_v1';
+const KOREKSI_OVERRIDE_STORAGE_KEY = 'sdn1_dauhwaru_koreksi_overrides_v1';
+
+export function getHasilRowKey(r: Pick<HasilUjianRow, 'timestamp' | 'nama_siswa' | 'no_absen' | 'jenis_tes' | 'mapel' | 'paket'>): string {
+  return [
+    String(r.timestamp || '').trim(),
+    String(r.nama_siswa || '').trim(),
+    String(r.no_absen || '').trim(),
+    String(r.jenis_tes || '').trim(),
+    String(r.mapel || '').trim(),
+    String(r.paket || '').trim(),
+  ].join('|');
+}
+
+export function getDeletedHasilKeys(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_HASIL_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markHasilRowsDeleted(rows: HasilUjianRow[]): void {
+  try {
+    const current = getDeletedHasilKeys();
+    rows.forEach((r) => current.add(getHasilRowKey(r)));
+    localStorage.setItem(DELETED_HASIL_STORAGE_KEY, JSON.stringify(Array.from(current)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getKoreksiOverrides(): Record<string, HasilUjianRow> {
+  try {
+    const raw = localStorage.getItem(KOREKSI_OVERRIDE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveKoreksiOverride(row: HasilUjianRow): void {
+  try {
+    const map = getKoreksiOverrides();
+    map[getHasilRowKey(row)] = row;
+    localStorage.setItem(KOREKSI_OVERRIDE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function normalizeHasilUjian(rows: unknown[]): HasilUjianRow[] {
+  if (!Array.isArray(rows)) return [];
+  const deletedKeys = getDeletedHasilKeys();
+  const overrides = getKoreksiOverrides();
+  return rows
+    .map((r: any) => {
+      const normalized: HasilUjianRow = {
+        timestamp: toStr(r?.timestamp),
+        nama_siswa: toStr(r?.nama_siswa ?? r?.nama),
+        no_absen: toStr(r?.no_absen ?? r?.absen),
+        tanggal_lahir: toStr(r?.tanggal_lahir),
+        jenis_tes: toStr(r?.jenis_tes ?? r?.jenis).toUpperCase(),
+        paket: toStr(r?.paket),
+        mapel: toStr(r?.mapel),
+        skor: toNum(r?.skor, 0),
+        status: toStr(r?.status),
+        pelanggaran: toNum(r?.pelanggaran, 0),
+        detail_jawaban:
+          typeof r?.detail_jawaban === 'string'
+            ? r.detail_jawaban
+            : r?.detail_jawaban
+              ? JSON.stringify(r.detail_jawaban)
+              : '',
+        skor_otomatis: toNum(r?.skor_otomatis, 0),
+        skor_uraian: toNum(r?.skor_uraian, 0),
+        catatan_guru: toStr(r?.catatan_guru),
+      };
+      const override = overrides[getHasilRowKey(normalized)];
+      return override ? { ...normalized, ...override } : normalized;
+    })
+    .filter((row) => !deletedKeys.has(getHasilRowKey(row)));
+}
+
+function normalizeKisiKisi(rows: unknown[]): KisiKisiRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    id_kisi: toStr(r?.id_kisi),
+    mapel: toStr(r?.mapel),
+    jenis_tes: toStr(r?.jenis_tes),
+    paket: toStr(r?.paket),
+    cp_tp: toStr(r?.cp_tp),
+    materi_pokok: toStr(r?.materi_pokok),
+    indikator: toStr(r?.indikator),
+    bentuk_soal: toStr(r?.bentuk_soal),
+    nomor_soal: toStr(r?.nomor_soal),
+  }));
+}
+
+function normalizePengaturan(rows: unknown[]): PengaturanRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    kunci_pengaturan: toStr(r?.kunci_pengaturan),
+    nilai: toStr(r?.nilai),
+  }));
+}
+
+function normalizeSoalGasing(rows: unknown[]): SoalGasingRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    id_soal: toStr(r?.id_soal),
+    judul_latihan: toStr(r?.judul_latihan),
+    pertanyaan: toStr(r?.pertanyaan),
+    gambar_soal: toStr(r?.gambar_soal),
+    bobot: toNum(r?.bobot, 100),
+    status_aktif: toStr(r?.status_aktif || 'AKTIF').toUpperCase(),
+  }));
+}
+
+function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r: any) => ({
+    timestamp: toStr(r?.timestamp),
+    nama_siswa: toStr(r?.nama_siswa),
+    no_absen: toStr(r?.no_absen),
+    tanggal_lahir: toStr(r?.tanggal_lahir),
+    id_soal: toStr(r?.id_soal),
+    link_foto_kerja: toStr(r?.link_foto_kerja),
+    skor: r?.skor === '' || r?.skor === null || r?.skor === undefined ? '' : toNum(r?.skor, 0),
+    catatan_guru: toStr(r?.catatan_guru),
+    status: toStr(r?.status || 'Menunggu Koreksi'),
+  }));
+}
+
+export async function fetchAllPortalData(): Promise<{
+  data: PortalDatabase;
+  isLive: boolean;
+  errorMessage?: string;
+}> {
+  const url = getGasUrl();
+  try {
+    const separator = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${separator}action=getAll&t=${Date.now()}`, {
+      method: 'GET',
+      redirect: 'follow',
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const json = await res.json();
+    // Accept either { status: 'ok', data: { ... } } or direct { Materi: [...], ... }
+    const payload = json?.data && typeof json.data === 'object' ? json.data : json;
+
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Format respons Spreadsheet tidak valid');
+    }
+
+    // IMPORTANT: Keep actual spreadsheet arrays even if empty — NEVER overwrite live data with dummy data
+    const liveData: PortalDatabase = {
+      Materi: normalizeMateri(payload.Materi ?? payload.materi ?? []),
+      BankSoal: normalizeBankSoal(payload.BankSoal ?? payload.soal ?? []),
+      HasilUjian: normalizeHasilUjian(payload.HasilUjian ?? payload.hasil ?? []),
+      KisiKisi: normalizeKisiKisi(payload.KisiKisi ?? payload.kisi_kisi ?? []),
+      Pengaturan: normalizePengaturan(payload.Pengaturan ?? payload.pengaturan ?? []),
+      SoalGasing: normalizeSoalGasing(payload.SoalGasing ?? payload.soal_gasing ?? []),
+      HasilGasing: normalizeHasilGasing(payload.HasilGasing ?? payload.hasil_gasing ?? []),
+    };
+
+    return { data: liveData, isLive: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal terhubung ke Spreadsheet';
+    return {
+      data: structuredClone(FALLBACK_PORTAL_DATA),
+      isLive: false,
+      errorMessage: message,
+    };
+  }
+}
+
+export async function postGasAction<T = any>(
+  action: string,
+  payload: Record<string, unknown> = {},
+  isLiveMode = true
+): Promise<{ ok: boolean; data?: T; message?: string }> {
+  if (!isLiveMode) {
+    // Allow local preview simulation while warning user it's offline preview
+    return { ok: true, message: 'Tersimpan sementara di mode pratinjau lokal.' };
+  }
+
+  const url = getGasUrl();
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({ action, ...payload }),
+      redirect: 'follow',
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const text = await res.text();
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.status === 'error' || parsed?.ok === false) {
+        return { ok: false, message: parsed?.message || 'Terjadi kesalahan pada server GAS.' };
+      }
+      return { ok: true, data: parsed, message: parsed?.message };
+    } catch {
+      return { ok: true };
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Gagal mengirim data ke Google Apps Script.',
+    };
+  }
+}
+
+export function extractSettings(rows: PengaturanRow[]): AppSettings {
+  const map = new Map<string, string>();
+  for (const row of rows) {
+    if (row.kunci_pengaturan) {
+      map.set(row.kunci_pengaturan.trim(), String(row.nilai ?? '').trim());
+    }
+  }
+
+  return {
+    pin_guru: map.get('pin_guru') || '123456',
+    akses_kunci_siswa: (map.get('akses_kunci_siswa') ?? 'true').toLowerCase() !== 'false',
+    mode_keamanan_ketat: (map.get('mode_keamanan_ketat') ?? 'false').toLowerCase() === 'true',
+    kktp: Number(map.get('kktp') || 75) || 75,
+    token_evaluasi: map.get('token_evaluasi') || '',
+    token_gasing: map.get('token_gasing') || '',
+    nama_kepsek: map.get('nama_kepsek') || '',
+    nip_kepsek: map.get('nip_kepsek') || '',
+    nama_guru: map.get('nama_guru') || '',
+    nip_guru: map.get('nip_guru') || '',
+  };
+}
+
+export function settingsToRows(settings: AppSettings): PengaturanRow[] {
+  return [
+    { kunci_pengaturan: 'pin_guru', nilai: settings.pin_guru },
+    { kunci_pengaturan: 'akses_kunci_siswa', nilai: String(settings.akses_kunci_siswa) },
+    { kunci_pengaturan: 'mode_keamanan_ketat', nilai: String(settings.mode_keamanan_ketat) },
+    { kunci_pengaturan: 'kktp', nilai: String(settings.kktp) },
+    { kunci_pengaturan: 'token_evaluasi', nilai: settings.token_evaluasi },
+    { kunci_pengaturan: 'token_gasing', nilai: settings.token_gasing },
+    { kunci_pengaturan: 'nama_kepsek', nilai: settings.nama_kepsek },
+    { kunci_pengaturan: 'nip_kepsek', nilai: settings.nip_kepsek },
+    { kunci_pengaturan: 'nama_guru', nilai: settings.nama_guru },
+    { kunci_pengaturan: 'nip_guru', nilai: settings.nip_guru },
+  ];
+}

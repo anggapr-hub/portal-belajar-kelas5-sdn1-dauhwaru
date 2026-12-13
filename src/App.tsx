@@ -1,0 +1,174 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActiveView,
+  ConnectionMode,
+  HasilGasingRow,
+  HasilUjianRow,
+  PortalDatabase,
+} from './types/portal';
+import { FALLBACK_PORTAL_DATA } from './data/fallbackData';
+import { extractSettings, fetchAllPortalData } from './services/gasApi';
+import { WelcomeView } from './components/WelcomeView';
+import { MateriView } from './components/MateriView';
+import { EvaluasiView } from './components/EvaluasiView';
+import { GasingView } from './components/GasingView';
+import { GuruPanelView } from './components/GuruPanelView';
+
+const AUTO_SYNC_INTERVAL_MS = 15000;
+
+export default function App() {
+  const [activeView, setActiveView] = useState<ActiveView>('welcome');
+  const [db, setDb] = useState<PortalDatabase>(() => structuredClone(FALLBACK_PORTAL_DATA));
+  const [connectionMode, setConnectionMode] = useState<ConnectionMode>('loading');
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+  const [isExamRunning, setIsExamRunning] = useState<boolean>(false);
+
+  const isFetchingRef = useRef<boolean>(false);
+
+  const loadData = useCallback(async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    if (!silent) setIsRefreshing(true);
+
+    try {
+      const result = await fetchAllPortalData();
+      setDb(result.data);
+      setConnectionMode(result.isLive ? 'live' : 'fallback');
+      setErrorMessage(result.errorMessage);
+      if (result.isLive) {
+        setLastSyncedAt(new Date());
+      }
+    } finally {
+      isFetchingRef.current = false;
+      if (!silent) setIsRefreshing(false);
+    }
+  }, []);
+
+  // Initial load
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  // Real-time automatic sync: periodic polling + refresh on tab focus/visibility
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !isExamRunning) {
+        loadData(true);
+      }
+    }, AUTO_SYNC_INTERVAL_MS);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible' && !isExamRunning) {
+        loadData(true);
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [isExamRunning, loadData]);
+
+  const settings = useMemo(() => extractSettings(db.Pengaturan), [db.Pengaturan]);
+
+  const handleAppendHasilUjian = useCallback((row: HasilUjianRow) => {
+    setDb((prev) => ({
+      ...prev,
+      HasilUjian: [...prev.HasilUjian, row],
+    }));
+  }, []);
+
+  const handleAppendHasilGasing = useCallback((row: HasilGasingRow) => {
+    setDb((prev) => ({
+      ...prev,
+      HasilGasing: [...prev.HasilGasing, row],
+    }));
+  }, []);
+
+  if (activeView === 'materi') {
+    return (
+      <MateriView
+        materiList={db.Materi}
+        onBack={() => setActiveView('welcome')}
+        connectionMode={connectionMode}
+        isRefreshing={isRefreshing}
+        onRefresh={() => loadData(false)}
+        errorMessage={errorMessage}
+        lastSyncedAt={lastSyncedAt}
+      />
+    );
+  }
+
+  if (activeView === 'evaluasi') {
+    return (
+      <EvaluasiView
+        bankSoal={db.BankSoal}
+        hasilUjian={db.HasilUjian}
+        settings={settings}
+        connectionMode={connectionMode}
+        isRefreshing={isRefreshing}
+        onRefresh={() => loadData(false)}
+        onBack={() => setActiveView('welcome')}
+        onAppendHasilUjian={handleAppendHasilUjian}
+        onExamRunningChange={setIsExamRunning}
+        errorMessage={errorMessage}
+        lastSyncedAt={lastSyncedAt}
+      />
+    );
+  }
+
+  if (activeView === 'gasing') {
+    return (
+      <GasingView
+        soalGasing={db.SoalGasing}
+        hasilGasing={db.HasilGasing}
+        settings={settings}
+        connectionMode={connectionMode}
+        isRefreshing={isRefreshing}
+        onRefresh={() => loadData(false)}
+        onBack={() => setActiveView('welcome')}
+        onAppendHasilGasing={handleAppendHasilGasing}
+        errorMessage={errorMessage}
+        lastSyncedAt={lastSyncedAt}
+      />
+    );
+  }
+
+  if (activeView === 'guru') {
+    return (
+      <GuruPanelView
+        db={db}
+        settings={settings}
+        connectionMode={connectionMode}
+        isRefreshing={isRefreshing}
+        onRefresh={() => loadData(false)}
+        onBack={() => setActiveView('welcome')}
+        onUpdateDb={setDb}
+        errorMessage={errorMessage}
+        lastSyncedAt={lastSyncedAt}
+      />
+    );
+  }
+
+  return (
+    <WelcomeView
+      onNavigate={setActiveView}
+      connectionMode={connectionMode}
+      isRefreshing={isRefreshing}
+      onRefresh={() => loadData(false)}
+      errorMessage={errorMessage}
+      lastSyncedAt={lastSyncedAt}
+    />
+  );
+}

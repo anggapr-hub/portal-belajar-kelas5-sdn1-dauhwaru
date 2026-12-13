@@ -1,0 +1,594 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Edit3,
+  ExternalLink,
+  KeyRound,
+  Maximize2,
+  Plus,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { AppSettings, HasilGasingRow, SoalGasingRow } from '../../types/portal';
+import { DocReportSpec, buildGasingDocSpec } from '../../utils/docExport';
+import {
+  downloadTextFile,
+  formatTanggalIndo,
+  formatTimestampIndo,
+  resolveDriveImageUrl,
+  toCsv,
+} from '../../utils/helpers';
+import { TabDownloadToolbar } from './TabDownloadToolbar';
+
+interface GuruGasingTabProps {
+  soalGasing: SoalGasingRow[];
+  hasilGasing: HasilGasingRow[];
+  settings: AppSettings;
+  onSaveKoreksiGasing: (updated: HasilGasingRow) => Promise<boolean>;
+  onSaveSoalGasingList: (nextList: SoalGasingRow[]) => Promise<boolean>;
+  onSaveTokenGasing: (token: string) => Promise<void>;
+  onPreviewDoc: (spec: DocReportSpec) => void;
+}
+
+export function GuruGasingTab({
+  soalGasing,
+  hasilGasing,
+  settings,
+  onSaveKoreksiGasing,
+  onSaveSoalGasingList,
+  onSaveTokenGasing,
+  onPreviewDoc,
+}: GuruGasingTabProps) {
+  const [section, setSection] = useState<'koreksi' | 'kelola'>('koreksi');
+  const [filterStatus, setFilterStatus] = useState<'SEMUA' | 'MENUNGGU' | 'DINILAI'>('SEMUA');
+
+  // Koreksi state
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingKey, setSavingKey] = useState<string>('');
+  const [lightboxUrl, setLightboxUrl] = useState<string>('');
+
+  // Kelola Soal state
+  const [tokenDraft, setTokenDraft] = useState(settings.token_gasing);
+  const [editingSoal, setEditingSoal] = useState<SoalGasingRow | null>(null);
+  const [isNewSoal, setIsNewSoal] = useState(false);
+
+  const soalMap = useMemo(() => {
+    const m = new Map<string, SoalGasingRow>();
+    soalGasing.forEach((s) => m.set(s.id_soal, s));
+    return m;
+  }, [soalGasing]);
+
+  const filteredHasil = useMemo(() => {
+    return hasilGasing
+      .filter((r) => {
+        const st = r.status.toLowerCase();
+        if (filterStatus === 'MENUNGGU') return st.includes('menunggu');
+        if (filterStatus === 'DINILAI') return st.includes('sudah');
+        return true;
+      })
+      .slice()
+      .reverse();
+  }, [filterStatus, hasilGasing]);
+
+  const handleSaveGrade = async (row: HasilGasingRow, rowKey: string) => {
+    setSavingKey(rowKey);
+    const skorVal =
+      scoreDrafts[rowKey] !== undefined ? Number(scoreDrafts[rowKey]) : Number(row.skor || 0);
+    const noteVal = noteDrafts[rowKey] !== undefined ? noteDrafts[rowKey] : row.catatan_guru;
+
+    await onSaveKoreksiGasing({
+      ...row,
+      skor: Number.isFinite(skorVal) ? skorVal : 0,
+      catatan_guru: noteVal,
+      status: 'Sudah Dinilai',
+    });
+    setSavingKey('');
+  };
+
+  const handleToggleStatusSoal = async (soal: SoalGasingRow) => {
+    const nextStatus = soal.status_aktif.toUpperCase() === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const nextList = soalGasing.map((s) =>
+      s.id_soal === soal.id_soal ? { ...s, status_aktif: nextStatus } : s
+    );
+    await onSaveSoalGasingList(nextList);
+  };
+
+  const handleDeleteSoal = async (idSoal: string) => {
+    const nextList = soalGasing.filter((s) => s.id_soal !== idSoal);
+    await onSaveSoalGasingList(nextList);
+  };
+
+  const handleSaveSoalForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSoal) return;
+    let nextList: SoalGasingRow[];
+    if (isNewSoal) {
+      nextList = [...soalGasing, editingSoal];
+    } else {
+      nextList = soalGasing.map((s) => (s.id_soal === editingSoal.id_soal ? editingSoal : s));
+    }
+    const ok = await onSaveSoalGasingList(nextList);
+    if (ok) {
+      setEditingSoal(null);
+      setIsNewSoal(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Sub-navigation */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setSection('koreksi')}
+            className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg cursor-pointer ${
+              section === 'koreksi' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            Koreksi Pekerjaan Siswa
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('kelola')}
+            className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg cursor-pointer ${
+              section === 'kelola' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            Kelola Soal GASING
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {section === 'koreksi' && (
+            <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
+              {(['SEMUA', 'MENUNGGU', 'DINILAI'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilterStatus(f)}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer ${
+                    filterStatus === f ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  {f === 'SEMUA' ? 'Semua' : f === 'MENUNGGU' ? 'Menunggu Koreksi' : 'Sudah Dinilai'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <TabDownloadToolbar
+            docSpec={buildGasingDocSpec(filteredHasil, soalGasing, filterStatus)}
+            settings={settings}
+            onPreviewDoc={onPreviewDoc}
+            onDownloadCsv={() => {
+              const headers = [
+                'Timestamp',
+                'Nama Siswa',
+                'No Absen',
+                'Tanggal Lahir',
+                'ID Soal',
+                'Skor',
+                'Status',
+                'Catatan Guru',
+                'Link Foto Kerja',
+              ];
+              const rows = filteredHasil.map((r) => [
+                r.timestamp,
+                r.nama_siswa,
+                r.no_absen,
+                r.tanggal_lahir,
+                r.id_soal,
+                r.skor,
+                r.status,
+                r.catatan_guru,
+                r.link_foto_kerja,
+              ]);
+              downloadTextFile(
+                `Rekap_Matematika_GASING_${new Date().toISOString().slice(0, 10)}.csv`,
+                toCsv(headers, rows),
+                'text/csv;charset=utf-8'
+              );
+            }}
+            onDownloadJson={() =>
+              downloadTextFile(
+                `Data_GASING_${new Date().toISOString().slice(0, 10)}.json`,
+                JSON.stringify({ soalGasing, hasilGasing: filteredHasil }, null, 2),
+                'application/json;charset=utf-8'
+              )
+            }
+          />
+        </div>
+      </div>
+
+      {section === 'koreksi' ? (
+        filteredHasil.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
+            Belum ada kiriman foto pekerjaan Matematika GASING pada filter ini.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {filteredHasil.map((row, idx) => {
+              const rowKey = `${row.timestamp}::${row.nama_siswa}::${row.id_soal}::${idx}`;
+              const previewSrc = resolveDriveImageUrl(row.link_foto_kerja);
+              const soal = soalMap.get(row.id_soal);
+              const skorInput =
+                scoreDrafts[rowKey] !== undefined
+                  ? scoreDrafts[rowKey]
+                  : row.skor !== ''
+                    ? String(row.skor)
+                    : '';
+              const noteInput =
+                noteDrafts[rowKey] !== undefined ? noteDrafts[rowKey] : row.catatan_guru;
+
+              return (
+                <article
+                  key={rowKey}
+                  className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-slate-500">
+                        {soal?.judul_latihan || row.id_soal} · {formatTimestampIndo(row.timestamp)}
+                      </div>
+                      <h4 className="text-base font-bold text-slate-900">
+                        {row.nama_siswa} (Absen {row.no_absen})
+                      </h4>
+                      <div className="text-xs text-slate-500">
+                        Lahir: {formatTanggalIndo(row.tanggal_lahir)}
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                        row.status.toLowerCase().includes('sudah')
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+
+                  {previewSrc && (
+                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                      <img
+                        src={previewSrc}
+                        alt={`Pekerjaan ${row.nama_siswa}`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-60 object-contain bg-white"
+                      />
+                      <div className="px-3 py-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxUrl(previewSrc)}
+                          className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                        >
+                          <Maximize2 className="w-3.5 h-3.5" /> Perbesar
+                        </button>
+                        <a
+                          href={row.link_foto_kerja}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+                        >
+                          Buka Tab Baru <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Skor (0–{soal?.bobot || 100})
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={soal?.bobot || 100}
+                        value={skorInput}
+                        onChange={(e) =>
+                          setScoreDrafts((prev) => ({ ...prev, [rowKey]: e.target.value }))
+                        }
+                        placeholder="0 - 100"
+                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none tabular-nums font-bold"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Catatan Guru
+                      </label>
+                      <input
+                        type="text"
+                        value={noteInput}
+                        onChange={(e) =>
+                          setNoteDrafts((prev) => ({ ...prev, [rowKey]: e.target.value }))
+                        }
+                        placeholder="Contoh: Langkah mencongak sudah tepat!"
+                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveGrade(row, rowKey)}
+                      disabled={savingKey === rowKey}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {savingKey === rowKey ? 'Menyimpan...' : 'Simpan Nilai (Sudah Dinilai)'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        /* Kelola Soal GASING */
+        <div className="space-y-5">
+          {/* Token GASING & Add Button */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                  Token Bersama GASING (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  placeholder="Kosongkan jika tanpa token"
+                  className="px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => onSaveTokenGasing(tokenDraft.trim())}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" /> Simpan Token
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsNewSoal(true);
+                setEditingSoal({
+                  id_soal: `GASING-${String(soalGasing.length + 1).padStart(2, '0')}`,
+                  judul_latihan: '',
+                  pertanyaan: '',
+                  gambar_soal: '',
+                  bobot: 100,
+                  status_aktif: 'AKTIF',
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Tambah Soal GASING
+            </button>
+          </div>
+
+          {/* Soal List */}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                  <tr>
+                    <th className="py-3 px-4 text-left font-bold">ID Soal</th>
+                    <th className="py-3 px-4 text-left font-bold">Judul &amp; Pertanyaan</th>
+                    <th className="py-3 px-4 text-right font-bold">Bobot</th>
+                    <th className="py-3 px-4 text-left font-bold">Status</th>
+                    <th className="py-3 px-4 text-right font-bold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {soalGasing.map((s) => (
+                    <tr key={s.id_soal} className="hover:bg-slate-50">
+                      <td className="py-3 px-4 font-mono-tabular font-bold text-slate-700">
+                        {s.id_soal}
+                      </td>
+                      <td className="py-3 px-4 max-w-md">
+                        <div className="font-bold text-slate-900">{s.judul_latihan}</div>
+                        <div className="text-xs text-slate-600 line-clamp-2 whitespace-pre-line">
+                          {s.pertanyaan}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums">{s.bobot}</td>
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatusSoal(s)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                            s.status_aktif.toUpperCase() === 'AKTIF'
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {s.status_aktif}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsNewSoal(false);
+                              setEditingSoal({ ...s });
+                            }}
+                            className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            title="Edit Soal"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSoal(s.id_soal)}
+                            className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="Hapus Soal"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox for student work image */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl('')}
+        >
+          <div className="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden p-2">
+            <button
+              type="button"
+              onClick={() => setLightboxUrl('')}
+              className="absolute top-3 right-3 p-2 rounded-full bg-slate-900/80 text-white hover:bg-slate-900 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={lightboxUrl}
+              alt="Perbesaran Foto Pekerjaan Siswa"
+              referrerPolicy="no-referrer"
+              className="w-full max-h-[85vh] object-contain"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Edit / Add Soal GASING Modal */}
+      {editingSoal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveSoalForm}
+            className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-lg font-bold text-slate-900">
+                {isNewSoal ? 'Tambah Soal GASING' : 'Edit Soal GASING'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setEditingSoal(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">ID Soal</label>
+                <input
+                  type="text"
+                  required
+                  value={editingSoal.id_soal}
+                  onChange={(e) => setEditingSoal({ ...editingSoal, id_soal: e.target.value })}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Bobot</label>
+                <input
+                  type="number"
+                  required
+                  value={editingSoal.bobot}
+                  onChange={(e) =>
+                    setEditingSoal({ ...editingSoal, bobot: Number(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Judul Latihan</label>
+              <input
+                type="text"
+                required
+                value={editingSoal.judul_latihan}
+                onChange={(e) =>
+                  setEditingSoal({ ...editingSoal, judul_latihan: e.target.value })
+                }
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Pertanyaan / Instruksi Soal
+              </label>
+              <textarea
+                rows={4}
+                required
+                value={editingSoal.pertanyaan}
+                onChange={(e) => setEditingSoal({ ...editingSoal, pertanyaan: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  URL Gambar Soal (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={editingSoal.gambar_soal}
+                  onChange={(e) =>
+                    setEditingSoal({ ...editingSoal, gambar_soal: e.target.value })
+                  }
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Status Aktif</label>
+                <select
+                  value={editingSoal.status_aktif}
+                  onChange={(e) =>
+                    setEditingSoal({ ...editingSoal, status_aktif: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200"
+                >
+                  <option value="AKTIF">AKTIF</option>
+                  <option value="NONAKTIF">NONAKTIF</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingSoal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+              >
+                Simpan Soal GASING
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
