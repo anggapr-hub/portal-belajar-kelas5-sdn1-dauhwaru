@@ -796,9 +796,9 @@ export function GuruAdministrasiTab({
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200/90 border border-emerald-300/90 text-emerald-950 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-xs"
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4 text-emerald-800" />
                 Buka Akses
               </button>
             </div>
@@ -810,31 +810,25 @@ export function GuruAdministrasiTab({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header & Action Toolbar */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-slate-900">
-              Administrasi Guru (Google Drive)
-            </h2>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 whitespace-nowrap">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Terverifikasi PIN
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Unggah berkas langsung ke folder{' '}
-            <strong className="text-slate-800">Administrasi_Guru</strong> atau tempel tautan Google Drive. Tersinkron di sheet <strong className="text-slate-800">Administrasi_Guru</strong> untuk diakses dari perangkat mana pun.
-          </p>
+      <section className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 shadow-xs">
+        <div className="min-w-0 flex flex-wrap items-center gap-2.5">
+          <h2 className="text-lg font-bold text-slate-900">
+            Administrasi Guru (Google Drive)
+          </h2>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 whitespace-nowrap">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Terverifikasi PIN
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
+        <div className="flex flex-wrap items-center gap-2 xl:justify-end">
           {onRefreshData && (
             <button
               type="button"
               onClick={handleManualSync}
               disabled={isSyncingSheet}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingSheet ? 'animate-spin' : ''}`} />
               Sinkron Sheet
@@ -849,46 +843,43 @@ export function GuruAdministrasiTab({
               setChangePinError('');
               setShowChangePinModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <KeyRound className="w-3.5 h-3.5 shrink-0" /> Ubah PIN Administrasi
+            <KeyRound className="w-3.5 h-3.5 shrink-0" /> Ubah PIN
           </button>
           <button
             type="button"
             onClick={onLockAdminTab}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5 shrink-0" /> Kunci Akses
           </button>
           <button
             type="button"
             onClick={openAddForm}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200/90 border border-emerald-300/90 text-emerald-950 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
           >
-            <Plus className="w-4 h-4 shrink-0" /> Tambah Dokumen Administrasi
+            <Plus className="w-4 h-4 shrink-0 text-emerald-800" /> Tambah Dokumen
           </button>
         </div>
       </section>
 
       {/* Main Google Drive Folder Card (View Only + Copy Link) */}
-      <section className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-sky-600 text-white shrink-0 mt-0.5">
-            <FolderOpen className="w-5 h-5" />
+      <section className="bg-sky-50/55 border border-sky-200/80 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-100 border border-sky-200/90 text-sky-800 shrink-0">
+            <FolderOpen className="w-4 h-4" />
           </span>
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Tautan Folder Google Drive Administrasi Guru
+                Folder Google Drive Administrasi Guru
               </h3>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-sky-200 text-sky-800">
-                Akses Lihat Saja (View Only)
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white border border-sky-200/80 text-sky-800 whitespace-nowrap">
+                Lihat Saja (View Only)
               </span>
             </div>
-            <p className="text-xs text-slate-600">
-              Folder utama berkas Administrasi Guru dengan akses <strong className="text-slate-800">Lihat Saja (View Only)</strong> untuk dibagikan langsung tanpa membuka Google Drive.
-            </p>
-            <div className="text-xs font-mono-tabular text-sky-900 bg-white/90 border border-sky-200 rounded-lg px-2.5 py-1.5 truncate select-all">
+            <div className="text-xs font-mono-tabular text-sky-900 bg-white/90 border border-sky-200/80 rounded-lg px-2.5 py-1 truncate select-all">
               {ADMIN_MAIN_DRIVE_FOLDER_URL}
             </div>
           </div>
@@ -898,15 +889,15 @@ export function GuruAdministrasiTab({
           <button
             type="button"
             onClick={handleCopyDriveFolderLink}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               copiedFolderLink
-                ? 'bg-emerald-600 border-emerald-600 text-white'
-                : 'bg-white border-sky-200 text-sky-800 hover:bg-sky-100/70'
+                ? 'bg-emerald-100 border-emerald-300 text-emerald-950'
+                : 'bg-white border-sky-200 text-sky-900 hover:bg-sky-100/70'
             }`}
           >
             {copiedFolderLink ? (
               <>
-                <Check className="w-3.5 h-3.5 shrink-0" />
+                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-800" />
                 Link folder tersalin!
               </>
             ) : (
@@ -920,9 +911,9 @@ export function GuruAdministrasiTab({
             href={ADMIN_MAIN_DRIVE_FOLDER_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200/90 border border-sky-300/90 text-sky-950 text-xs font-bold transition-colors whitespace-nowrap shadow-xs"
           >
-            Buka Folder <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            Buka Folder <ExternalLink className="w-3.5 h-3.5 shrink-0 text-sky-800" />
           </a>
         </div>
       </section>
@@ -936,7 +927,7 @@ export function GuruAdministrasiTab({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             onSubmit={handleSaveDoc}
-            className="bg-white border border-emerald-200 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs"
+            className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs"
           >
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
@@ -954,120 +945,44 @@ export function GuruAdministrasiTab({
             </div>
 
             {/* Pilihan Sumber Dokumen */}
-            <div className="space-y-1.5">
-              <span className="block text-xs font-bold text-slate-700">
-                Sumber Dokumen
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1 bg-slate-100 rounded-xl">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    setSourceMode('upload');
-                    setFormError('');
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    sourceMode === 'upload'
-                      ? 'bg-white text-emerald-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <FileUp className="w-4 h-4 shrink-0" />
-                  Unggah File dari Perangkat
-                </button>
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    setSourceMode('link');
-                    setFormError('');
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    sourceMode === 'link'
-                      ? 'bg-white text-sky-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Link2 className="w-4 h-4 shrink-0" />
-                  Tempel Tautan Google Drive
-                </button>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setSourceMode('upload');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  sourceMode === 'upload'
+                    ? 'bg-white text-emerald-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileUp className="w-4 h-4 shrink-0" />
+                Unggah File dari Perangkat
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setSourceMode('link');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  sourceMode === 'link'
+                    ? 'bg-white text-sky-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Link2 className="w-4 h-4 shrink-0" />
+                Tempel Tautan Google Drive
+              </button>
             </div>
 
-            {sourceMode === 'upload' ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">
-                  Pilih File Dokumen (Maks. 15 MB) <span className="text-red-600">*</span>
-                </label>
-                <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 transition-colors cursor-pointer">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white shrink-0">
-                      <Upload className="w-5 h-5" />
-                    </span>
-                    <div className="min-w-0">
-                      {selectedFile ? (
-                        <>
-                          <div className="text-sm font-bold text-slate-900 truncate">
-                            {selectedFile.name}
-                          </div>
-                          <div className="text-xs text-emerald-700 tabular-nums">
-                            {formatFileSize(selectedFile.size)} · Siap diunggah ke {targetFolderPath}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-sm font-bold text-slate-800">
-                            Klik untuk memilih file dari HP atau laptop
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            PDF, Word, Excel, PowerPoint, atau Gambar (JPG/PNG) · Maks. 15 MB
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-white border border-emerald-200 text-xs font-bold text-emerald-800 shrink-0 whitespace-nowrap">
-                    {selectedFile ? 'Ganti File' : 'Pilih File'}
-                  </span>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ACCEPTED_FILE_TYPES}
-                    disabled={isSubmitting}
-                    onChange={handleFileChange}
-                    className="sr-only"
-                  />
-                </label>
-                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/75 px-3.5 py-2.5 text-xs text-emerald-950 flex flex-wrap items-center gap-1.5">
-                  <FolderOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span className="font-semibold">Jalur Sub-subfolder Tujuan:</span>
-                  <span className="font-mono-tabular font-bold text-emerald-800">
-                    {targetFolderPath}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  File berukuran di atas 15 MB? Gunakan opsi <strong className="text-slate-700">Tempel Tautan Google Drive</strong> di atas.
-                </p>
-              </div>
-            ) : (
+            {/* Urutan Field: Tahun Pelajaran -> Semester -> Kategori -> Judul -> Catatan */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tautan File atau Folder Google Drive <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="url"
-                  required
-                  disabled={isSubmitting}
-                  value={urlDraft}
-                  onChange={(e) => setUrlDraft(e.target.value)}
-                  placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="sm:col-span-2 lg:col-span-1">
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Tahun Pelajaran <span className="text-red-600">*</span>
                 </label>
@@ -1075,7 +990,7 @@ export function GuruAdministrasiTab({
                   disabled={isSubmitting}
                   value={tahunPelajaranDraft}
                   onChange={(e) => setTahunPelajaranDraft(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none tabular-nums"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none tabular-nums"
                 >
                   {availableTahunOptions.map((tp) => (
                     <option key={tp} value={tp}>
@@ -1093,7 +1008,7 @@ export function GuruAdministrasiTab({
                   disabled={isSubmitting}
                   value={semesterDraft}
                   onChange={(e) => setSemesterDraft(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none"
                 >
                   {SEMESTER_OPTIONS.map((sem) => (
                     <option key={sem} value={sem}>
@@ -1111,7 +1026,7 @@ export function GuruAdministrasiTab({
                   disabled={isSubmitting}
                   value={kategoriDraft}
                   onChange={(e) => setKategoriDraft(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none"
                 >
                   {KATEGORI_OPTIONS.map((kat) => (
                     <option key={kat} value={kat}>
@@ -1120,8 +1035,10 @@ export function GuruAdministrasiTab({
                   ))}
                 </select>
               </div>
+            </div>
 
-              <div className="sm:col-span-2 lg:col-span-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Nama / Judul Dokumen <span className="text-red-600">*</span>
                 </label>
@@ -1131,25 +1048,98 @@ export function GuruAdministrasiTab({
                   disabled={isSubmitting}
                   value={judulDraft}
                   onChange={(e) => setJudulDraft(e.target.value)}
-                  placeholder="Otomatis terisi nama file jika dikosongkan"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
+                  placeholder="Otomatis dari nama file jika kosong"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Catatan Singkat (Opsional)
+                </label>
+                <input
+                  type="text"
+                  disabled={isSubmitting}
+                  value={catatanDraft}
+                  onChange={(e) => setCatatanDraft(e.target.value)}
+                  placeholder="Contoh: Kurikulum Merdeka"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Catatan Singkat (Opsional)
-              </label>
-              <input
-                type="text"
-                disabled={isSubmitting}
-                value={catatanDraft}
-                onChange={(e) => setCatatanDraft(e.target.value)}
-                placeholder="Contoh: Kurikulum Merdeka · Revisi Terbaru"
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
-              />
-            </div>
+            {/* Ringkasan Jalur Sub-subfolder Tujuan & Kotak Pilih File / Tautan di Bawah */}
+            {sourceMode === 'upload' ? (
+              <div className="space-y-3 pt-1">
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2 text-xs text-slate-700 flex flex-wrap items-center gap-1.5">
+                  <FolderOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span className="font-semibold">Jalur Tujuan:</span>
+                  <span className="font-mono-tabular font-bold text-emerald-900">
+                    {targetFolderPath}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Pilih File Dokumen (Maks. 15 MB) <span className="text-red-600">*</span>
+                  </label>
+                  <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/45 hover:bg-emerald-50/80 transition-colors cursor-pointer">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-800 shrink-0">
+                        <Upload className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        {selectedFile ? (
+                          <>
+                            <div className="text-sm font-bold text-slate-900 truncate">
+                              {selectedFile.name}
+                            </div>
+                            <div className="text-xs text-emerald-800 tabular-nums">
+                              {formatFileSize(selectedFile.size)} · Siap diunggah
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="text-sm font-bold text-slate-800">
+                              Pilih file dari perangkat
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              PDF, Word, Excel, PPT, atau JPG/PNG · Maks. 15 MB
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-emerald-100 border border-emerald-300/90 text-xs font-bold text-emerald-950 shrink-0 whitespace-nowrap">
+                      {selectedFile ? 'Ganti File' : 'Pilih File'}
+                    </span>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept={ACCEPTED_FILE_TYPES}
+                      disabled={isSubmitting}
+                      onChange={handleFileChange}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Tautan File atau Folder Google Drive <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="url"
+                  required
+                  disabled={isSubmitting}
+                  value={urlDraft}
+                  onChange={(e) => setUrlDraft(e.target.value)}
+                  placeholder="https://drive.google.com/file/d/... atau .../folders/..."
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+            )}
 
             {isSubmitting && sourceMode === 'upload' && (
               <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
@@ -1162,7 +1152,7 @@ export function GuruAdministrasiTab({
                 </div>
                 <div className="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-sky-600 transition-all duration-300"
+                    className="h-full bg-sky-500 transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -1173,31 +1163,40 @@ export function GuruAdministrasiTab({
               <p className="text-xs font-medium text-red-600">{formError}</p>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={resetForm}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200/90 border border-emerald-300 text-emerald-950 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-emerald-800" />
                     {sourceMode === 'upload' ? 'Mengunggah ke Drive...' : 'Menyimpan...'}
                   </>
                 ) : editingId ? (
-                  'Simpan Perubahan'
+                  <>
+                    <Check className="w-4 h-4 text-emerald-800" />
+                    Simpan Perubahan
+                  </>
                 ) : sourceMode === 'upload' ? (
-                  'Unggah ke Drive & Simpan'
+                  <>
+                    <Upload className="w-4 h-4 text-emerald-800" />
+                    Unggah ke Drive &amp; Simpan
+                  </>
                 ) : (
-                  'Simpan Dokumen'
+                  <>
+                    <Check className="w-4 h-4 text-emerald-800" />
+                    Simpan Dokumen
+                  </>
                 )}
               </button>
             </div>
@@ -1207,16 +1206,16 @@ export function GuruAdministrasiTab({
 
       {/* Search & Filter Bar (Tahun Pelajaran, Semester, Kategori) */}
       {docs.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 flex-1">
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 flex-1">
             <div className="relative flex-1 min-w-[200px] max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari judul atau catatan dokumen..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                placeholder="Cari judul atau catatan..."
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
@@ -1264,39 +1263,36 @@ export function GuruAdministrasiTab({
           </div>
 
           <div className="text-xs text-slate-500 tabular-nums shrink-0">
-            Menampilkan {filteredDocs.length} dari {docs.length} dokumen
+            {filteredDocs.length} / {docs.length} dokumen
           </div>
         </section>
       )}
 
       {/* Document Cards / Empty State */}
       {docs.length === 0 ? (
-        <section className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
-          <span className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 mx-auto">
-            <FileText className="w-6 h-6" />
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-8 sm:p-10 text-center space-y-3">
+          <span className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-slate-100 text-slate-500 mx-auto">
+            <FileText className="w-5 h-5" />
           </span>
           <h3 className="text-base font-bold text-slate-900">
-            Belum Ada Dokumen Administrasi Tersimpan
+            Belum Ada Dokumen Administrasi
           </h3>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Unggah berkas langsung ke folder <strong className="text-slate-700">Administrasi_Guru</strong> atau tempel tautan berkas seperti Modul Ajar, ATP, Prota/Promes, Jurnal, dan Daftar Hadir agar dapat dibuka dari perangkat mana saja.
-          </p>
           {!isFormOpen && (
             <div className="pt-1">
               <button
                 type="button"
                 onClick={openAddForm}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200/90 border border-emerald-300/90 text-emerald-950 text-xs sm:text-sm font-bold transition-colors cursor-pointer shadow-xs"
               >
-                <Plus className="w-4 h-4" /> Tambah Dokumen Pertama
+                <Plus className="w-4 h-4 text-emerald-800" /> Tambah Dokumen Pertama
               </button>
             </div>
           )}
         </section>
       ) : filteredDocs.length === 0 ? (
-        <section className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-8 text-center space-y-3">
           <p className="text-sm text-slate-500">
-            Tidak ada dokumen yang cocok dengan pencarian atau filter yang dipilih.
+            Tidak ada dokumen yang cocok dengan filter.
           </p>
           <button
             type="button"
@@ -1308,7 +1304,7 @@ export function GuruAdministrasiTab({
             }}
             className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
-            Reset Pencarian &amp; Filter
+            Reset Filter
           </button>
         </section>
       ) : (
@@ -1322,17 +1318,17 @@ export function GuruAdministrasiTab({
             return (
               <article
                 key={doc.id}
-                className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
+                className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 hover:border-slate-300 transition-colors"
               >
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-800 tabular-nums whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/70 text-indigo-800 tabular-nums whitespace-nowrap">
                       {docTahun}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200/80 text-sky-800 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200/70 text-sky-800 whitespace-nowrap">
                       {docSemester}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-800 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/70 text-emerald-800 whitespace-nowrap">
                       {doc.kategori}
                     </span>
                   </div>
@@ -1350,10 +1346,6 @@ export function GuruAdministrasiTab({
                       {doc.catatan}
                     </p>
                   )}
-
-                  <div className="text-[11px] text-slate-400 truncate">
-                    {doc.url_drive}
-                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
@@ -1364,9 +1356,9 @@ export function GuruAdministrasiTab({
                         setPreviewFrameError(false);
                         setPreviewDoc(doc);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200/90 border border-sky-300/80 text-sky-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5 shrink-0" /> Pratinjau (Hanya Lihat)
+                      <Eye className="w-3.5 h-3.5 shrink-0 text-sky-800" /> Pratinjau (Hanya Lihat)
                     </button>
                   ) : (
                     <span className="text-xs text-red-600 font-medium">
@@ -1504,7 +1496,7 @@ export function GuruAdministrasiTab({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200/90 border border-emerald-300/90 text-emerald-950 text-xs font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   Simpan PIN Administrasi
                 </button>

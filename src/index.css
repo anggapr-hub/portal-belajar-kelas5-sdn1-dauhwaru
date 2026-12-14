@@ -50,13 +50,25 @@
 
 @keyframes ambientGradientShift {
   0% {
-    background-position: 0% 30%;
+    background-position: 0% 0%, 0% 50%;
   }
   50% {
-    background-position: 100% 70%;
+    background-position: 0% 0%, 100% 50%;
   }
   100% {
-    background-position: 15% 25%;
+    background-position: 0% 0%, 0% 50%;
+  }
+}
+
+@keyframes heroGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
@@ -70,57 +82,101 @@
   will-change: transform;
 }
 
+.hero-title-gradient-flow {
+  background-image: linear-gradient(
+    110deg,
+    #0f766e 0%,
+    #0369a1 22%,
+    #4f46e5 46%,
+    #047857 70%,
+    #0284c7 88%,
+    #0f766e 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: heroGradientFlow 8s ease-in-out infinite;
+  will-change: background-position;
+}
+
 .card-pastel-emerald,
 .card-pastel-sky,
 .card-pastel-teal,
 .card-pastel-guru,
 .card-pastel-indigo,
 .card-pastel-amber {
-  background-size: 220% 220%;
+  background-size: 100% 100%, 240% 240%;
   transition:
     transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: background-position, transform;
 }
 
+/* 1. Hijau Mint Lembut -> Toska -> Biru Cerah */
 .card-pastel-emerald {
-  background-image: linear-gradient(128deg, #f2fcf7 0%, #dcf7ea 34%, #eafaf4 68%, #d4f1e4 100%);
-  animation: ambientGradientShift 11s ease-in-out infinite alternate;
+  background-color: #6ee7b7;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(125deg, #86efac 0%, #6ee7b7 20%, #34d399 38%, #2dd4bf 58%, #22d3ee 78%, #38bdf8 100%);
+  animation: ambientGradientShift 15s ease-in-out infinite;
 }
 
+/* 2. Biru Cerah -> Cyan -> Toska -> Hijau Mint */
 .card-pastel-sky {
-  background-image: linear-gradient(128deg, #f2f8ff 0%, #dcebff 34%, #ebf0ff 68%, #d8effc 100%);
-  animation: ambientGradientShift 12.5s ease-in-out infinite alternate;
-  animation-delay: -2.2s;
+  background-color: #38bdf8;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.16) 100%),
+    linear-gradient(135deg, #38bdf8 0%, #0ea5e9 22%, #2563eb 42%, #06b6d4 62%, #2dd4bf 82%, #6ee7b7 100%);
+  animation: ambientGradientShift 17s ease-in-out infinite;
+  animation-delay: -3.5s;
 }
 
+/* 3. Toska / Cyan -> Hijau Mint -> Biru Langit Cerah */
 .card-pastel-teal {
-  background-image: linear-gradient(128deg, #f0fcfa 0%, #d3f5ee 34%, #e5f7fb 68%, #daf6ea 100%);
-  animation: ambientGradientShift 10.5s ease-in-out infinite alternate;
-  animation-delay: -4.5s;
+  background-color: #2dd4bf;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(120deg, #2dd4bf 0%, #22d3ee 22%, #06b6d4 40%, #38bdf8 62%, #6ee7b7 82%, #86efac 100%);
+  animation: ambientGradientShift 14.5s ease-in-out infinite;
+  animation-delay: -6.5s;
 }
 
+/* 4. Akses Panel Guru: Hijau Mint Lembut -> Toska/Cyan -> Biru Cerah */
 .card-pastel-guru {
-  background-image: linear-gradient(128deg, #f8f9fc 0%, #eaedfa 34%, #f0f4fa 68%, #e4ecf8 100%);
-  animation: ambientGradientShift 13s ease-in-out infinite alternate;
+  background-color: #2dd4bf;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(122deg, #86efac 0%, #6ee7b7 15%, #34d399 28%, #2dd4bf 43%, #22d3ee 58%, #06b6d4 71%, #38bdf8 83%, #0ea5e9 93%, #2563eb 100%);
+  animation: ambientGradientShift 16s ease-in-out infinite;
   animation-delay: -1.5s;
 }
 
+/* 5. Hasil Evaluasi di Panel Guru: Biru Cerah -> Toska Cyan -> Mint Lembut */
 .card-pastel-indigo {
-  background-image: linear-gradient(128deg, #f6f6ff 0%, #e7e9fe 34%, #eff1ff 68%, #e2e8fc 100%);
-  animation: ambientGradientShift 12s ease-in-out infinite alternate;
-  animation-delay: -3.1s;
+  background-color: #22d3ee;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.16) 100%),
+    linear-gradient(142deg, #0ea5e9 0%, #38bdf8 20%, #22d3ee 40%, #2dd4bf 60%, #34d399 80%, #2563eb 100%);
+  animation: ambientGradientShift 18s ease-in-out infinite;
+  animation-delay: -2s;
 }
 
+/* 6. Mint Lembut -> Cyan Cerah -> Biru Langit (Variasi ke-4 Panel Guru) */
 .card-pastel-amber {
-  background-image: linear-gradient(128deg, #fffaf2 0%, #fef0d6 34%, #fff7e5 68%, #fcecd2 100%);
-  animation: ambientGradientShift 11.5s ease-in-out infinite alternate;
-  animation-delay: -5.2s;
+  background-color: #6ee7b7;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(118deg, #6ee7b7 0%, #22d3ee 25%, #38bdf8 48%, #0ea5e9 70%, #2dd4bf 88%, #86efac 100%);
+  animation: ambientGradientShift 16s ease-in-out infinite;
+  animation-delay: -5s;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-gentle-drift,
   .animate-float-slow,
+  .hero-title-gradient-flow,
   .card-pastel-emerald,
   .card-pastel-sky,
   .card-pastel-teal,
@@ -129,6 +185,9 @@
   .card-pastel-amber {
     animation: none !important;
     transform: none !important;
+  }
+  .hero-title-gradient-flow {
+    background-position: 0% 50%;
   }
 }
 

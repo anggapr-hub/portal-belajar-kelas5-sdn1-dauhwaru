@@ -110,8 +110,8 @@ export function WelcomeView({
               </div>
             </div>
 
-            {/* Bebas Neue Regular Headline */}
-            <h1 className="font-display-bebas text-[2rem] sm:text-[2.75rem] lg:text-[3.25rem] leading-[1.08] text-slate-900 max-w-4xl text-balance mb-3">
+            {/* Bebas Neue Regular Headline with Continuous Dynamic Gradient Flow */}
+            <h1 className="font-display-bebas hero-title-gradient-flow bg-clip-text text-transparent text-[2rem] sm:text-[2.75rem] lg:text-[3.25rem] leading-[1.08] max-w-4xl text-balance mb-3">
               Selamat Datang di Portal Belajar &amp; Evaluasi Kelas 5 SD Negeri 1 Dauh Waru
             </h1>
 
@@ -136,22 +136,24 @@ export function WelcomeView({
                     whileTap={{ scale: 0.985 }}
                     transition={cardSpring}
                     onClick={() => onNavigate('materi')}
-                    className="group card-pastel-emerald flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-emerald-200/75 hover:border-emerald-300/90 text-slate-900 shadow-xs shadow-emerald-900/5 hover:shadow-md hover:shadow-emerald-900/10 text-left cursor-pointer"
+                    className="group card-pastel-emerald flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-emerald-400/55 hover:border-teal-500/75 text-[#032330] shadow-xs shadow-teal-950/10 hover:shadow-md hover:shadow-teal-950/15 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/85 ring-1 ring-emerald-200/60 shadow-2xs shrink-0">
-                        <BookOpen className="w-5 h-5 text-emerald-700" />
+                      <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/95 border border-white/80 shadow-xs shrink-0">
+                        <BookOpen className="w-5 h-5 text-teal-800" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                        <div className="text-base sm:text-lg font-bold text-[#032330] leading-snug">
                           Masuk Ruang Belajar
                         </div>
-                        <div className="text-xs sm:text-sm text-slate-600 leading-snug mt-0.5">
+                        <div className="text-xs sm:text-sm text-[#083344]/90 font-medium leading-snug mt-0.5">
                           Materi, video &amp; dokumen Semester 1–2
                         </div>
                       </div>
                     </div>
-                    <ArrowRight className="w-5 h-5 text-emerald-700/80 group-hover:text-emerald-900 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/92 border border-white/80 text-teal-900 group-hover:bg-white shadow-2xs shrink-0 transition-all duration-200">
+                      <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
                   </motion.button>
 
                   <motion.button
@@ -160,22 +162,24 @@ export function WelcomeView({
                     whileTap={{ scale: 0.985 }}
                     transition={cardSpring}
                     onClick={() => onNavigate('evaluasi')}
-                    className="group card-pastel-sky flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-sky-200/75 hover:border-sky-300/90 text-slate-900 shadow-xs shadow-sky-900/5 hover:shadow-md hover:shadow-sky-900/10 text-left cursor-pointer"
+                    className="group card-pastel-sky flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-sky-400/55 hover:border-cyan-500/75 text-[#032330] shadow-xs shadow-sky-950/10 hover:shadow-md hover:shadow-sky-950/15 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/85 ring-1 ring-sky-200/60 shadow-2xs shrink-0">
-                        <GraduationCap className="w-5 h-5 text-sky-700" />
+                      <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/95 border border-white/80 shadow-xs shrink-0">
+                        <GraduationCap className="w-5 h-5 text-sky-800" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                        <div className="text-base sm:text-lg font-bold text-[#032330] leading-snug">
                           Evaluasi
                         </div>
-                        <div className="text-xs sm:text-sm text-slate-600 leading-snug mt-0.5">
+                        <div className="text-xs sm:text-sm text-[#083344]/90 font-medium leading-snug mt-0.5">
                           Kerjakan UH, STS, SAS &amp; cek nilai
                         </div>
                       </div>
                     </div>
-                    <ArrowRight className="w-5 h-5 text-sky-700/80 group-hover:text-sky-900 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/92 border border-white/80 text-sky-900 group-hover:bg-white shadow-2xs shrink-0 transition-all duration-200">
+                      <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
                   </motion.button>
 
                   <motion.button
@@ -184,20 +188,22 @@ export function WelcomeView({
                     whileTap={{ scale: 0.985 }}
                     transition={cardSpring}
                     onClick={() => onNavigate('gasing')}
-                    className="group card-pastel-teal flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-teal-200/75 hover:border-teal-300/90 text-slate-900 shadow-xs shadow-teal-900/5 hover:shadow-md hover:shadow-teal-900/10 text-left cursor-pointer"
+                    className="group card-pastel-teal flex items-center justify-between gap-3.5 p-5 rounded-2xl border border-cyan-400/55 hover:border-teal-500/75 text-[#032330] shadow-xs shadow-cyan-950/10 hover:shadow-md hover:shadow-cyan-950/15 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <GasingLogo className="w-12 h-11 border border-teal-200/70 bg-white/90 p-1 shadow-2xs" />
+                      <GasingLogo className="w-12 h-11 border border-white/80 bg-white/95 p-1 shadow-xs" />
                       <div className="min-w-0">
-                        <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                        <div className="text-base sm:text-lg font-bold text-[#032330] leading-snug">
                           Matematika GASING
                         </div>
-                        <div className="text-xs sm:text-sm text-slate-600 leading-snug mt-0.5">
+                        <div className="text-xs sm:text-sm text-[#083344]/90 font-medium leading-snug mt-0.5">
                           Latihan berhitung, foto &amp; cek nilai
                         </div>
                       </div>
                     </div>
-                    <ArrowRight className="w-5 h-5 text-teal-700/80 group-hover:text-teal-900 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/92 border border-white/80 text-teal-900 group-hover:bg-white shadow-2xs shrink-0 transition-all duration-200">
+                      <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
                   </motion.button>
                 </div>
               </section>
@@ -216,22 +222,24 @@ export function WelcomeView({
                   whileTap={{ scale: 0.99 }}
                   transition={cardSpring}
                   onClick={() => onNavigate('guru')}
-                  className="w-full group card-pastel-guru flex items-center justify-between gap-4 p-5 rounded-2xl border border-indigo-200/70 hover:border-indigo-300/90 text-slate-900 shadow-xs shadow-indigo-900/5 hover:shadow-md hover:shadow-indigo-900/10 text-left cursor-pointer"
+                  className="w-full group card-pastel-guru flex items-center justify-between gap-4 p-5 rounded-2xl border border-teal-300/75 hover:border-sky-400/90 text-[#032330] shadow-xs shadow-teal-950/10 hover:shadow-md hover:shadow-sky-950/15 text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/85 ring-1 ring-indigo-200/60 shadow-2xs shrink-0">
-                      <LockKeyhole className="w-5 h-5 text-indigo-700" />
+                    <span className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/95 border border-white/80 shadow-xs shrink-0">
+                      <LockKeyhole className="w-5 h-5 text-teal-800" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                      <div className="text-base sm:text-lg font-bold text-[#032330] leading-snug">
                         Akses Panel Guru
                       </div>
-                      <div className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                      <div className="text-xs sm:text-sm text-[#083344]/90 font-medium mt-0.5">
                         Administrasi guru, rekap nilai, koreksi uraian &amp; kanvas GASING, bank soal, kisi-kisi
                       </div>
                     </div>
                   </div>
-                  <ArrowRight className="w-5 h-5 text-indigo-700/80 group-hover:text-indigo-950 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/92 border border-white/80 text-teal-900 group-hover:bg-white shadow-2xs shrink-0 transition-all duration-200">
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </span>
                 </motion.button>
               </section>
             </div>
