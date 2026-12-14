@@ -427,11 +427,13 @@ export function GasingAnnotationModal({
 
       try {
         const candidates: string[] = [];
-        if (previewSrc) candidates.push(previewSrc);
         const driveId = extractDriveFileId(row.link_foto_kerja);
         if (driveId) {
           candidates.push(`https://lh3.googleusercontent.com/d/${driveId}=w1200`);
           candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`);
+        }
+        if (previewSrc && !candidates.includes(previewSrc)) {
+          candidates.push(previewSrc);
         }
         const corsBg = await loadCorsSafeImage(candidates);
         const maxW = 960;
@@ -448,7 +450,7 @@ export function GasingAnnotationModal({
           ctx.fillRect(0, 0, outW, outH);
           ctx.drawImage(corsBg, 0, 0, outW, outH);
           ctx.drawImage(canvas, 0, 0, outW, outH);
-          compositeDataUrl = exportCanvas.toDataURL('image/jpeg', 0.78);
+          compositeDataUrl = exportCanvas.toDataURL('image/jpeg', 0.85);
           driveUploadDataUrl = compositeDataUrl;
         } else if (ctx) {
           // CORS-safe ruled sheet composite so Drive always receives a clear teacher correction image
@@ -477,7 +479,7 @@ export function GasingAnnotationModal({
             34
           );
           ctx.drawImage(canvas, 0, 0, outW, outH);
-          driveUploadDataUrl = exportCanvas.toDataURL('image/jpeg', 0.78);
+          driveUploadDataUrl = exportCanvas.toDataURL('image/jpeg', 0.85);
         }
       } catch {
         compositeDataUrl = '';
@@ -557,7 +559,17 @@ export function GasingAnnotationModal({
             </h3>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {row.link_foto_koreksi && (
+              <a
+                href={row.link_foto_koreksi}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+              >
+                Buka Hasil Coretan <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
             {row.link_foto_kerja && (
               <a
                 href={row.link_foto_kerja}

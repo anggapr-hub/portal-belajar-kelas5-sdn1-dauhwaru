@@ -437,12 +437,16 @@ export function GuruPanelView({
     }));
 
     const rawAnnotatedUrl =
-      artifact?.compositeDataUrl || artifact?.driveUploadDataUrl || '';
+      artifact?.compositeDataUrl ||
+      artifact?.driveUploadDataUrl ||
+      artifact?.overlayDataUrl ||
+      '';
     const annotatedBase64 = rawAnnotatedUrl.includes(',')
       ? rawAnnotatedUrl.split(',')[1]
       : '';
-    const annotatedMimeType =
-      artifact?.driveUploadMimeType || 'image/jpeg';
+    const annotatedMimeType = rawAnnotatedUrl.startsWith('data:image/png')
+      ? 'image/png'
+      : artifact?.driveUploadMimeType || 'image/jpeg';
 
     const res = await postGasAction<{
       link_foto_koreksi?: string;

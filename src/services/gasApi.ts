@@ -234,6 +234,8 @@ export interface SavedGasingCorrectionEntry {
   skor: number | string;
   catatan_guru: string;
   status: string;
+  link_foto_koreksi?: string;
+  tgl_diperiksa?: string;
   compositeDataUrl?: string;
   overlayDataUrl?: string;
   strokes?: GasingStroke[];
@@ -369,6 +371,8 @@ export function saveGasingCorrectionLocal(
     skor: row.skor,
     catatan_guru: row.catatan_guru,
     status: row.status,
+    link_foto_koreksi: row.link_foto_koreksi || existing?.link_foto_koreksi,
+    tgl_diperiksa: row.tgl_diperiksa || existing?.tgl_diperiksa,
     compositeDataUrl:
       artifact !== undefined ? artifact.compositeDataUrl : existing?.compositeDataUrl,
     overlayDataUrl:
@@ -435,6 +439,8 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
     const saved =
       savedMap[getGasingRowKey(normalized)] || savedMap[getGasingFallbackKey(normalized)];
     if (saved) {
+      const mergedKoreksiLink = normalized.link_foto_koreksi || saved.link_foto_koreksi;
+      const mergedTglDiperiksa = normalized.tgl_diperiksa || saved.tgl_diperiksa;
       return {
         ...normalized,
         skor: normalized.skor !== '' ? normalized.skor : saved.skor,
@@ -443,8 +449,12 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
           normalized.status && !normalized.status.toLowerCase().includes('menunggu')
             ? normalized.status
             : saved.status || normalized.status,
+        link_foto_koreksi: mergedKoreksiLink || undefined,
+        tgl_diperiksa: mergedTglDiperiksa || undefined,
         annotated_composite_url:
-          saved.compositeDataUrl || normalized.annotated_composite_url || undefined,
+          saved.compositeDataUrl ||
+          normalized.annotated_composite_url ||
+          (mergedKoreksiLink ? resolveDriveImageUrl(mergedKoreksiLink) : undefined),
         annotated_overlay_url: saved.overlayDataUrl || undefined,
       };
     }
