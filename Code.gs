@@ -822,6 +822,157 @@ function doPost(e) {
       });
     }
 
+    if (
+      action === 'saveSoalGasing' ||
+      action === 'addSoalGasing' ||
+      action === 'updateSoalGasing' ||
+      action === 'upsertSoalGasing'
+    ) {
+      var sheetSG = getOrCreateSheet(ss, 'SoalGasing');
+      var sgLastCol = sheetSG.getLastColumn();
+      var sgHdrRaw =
+        sgLastCol > 0
+          ? sheetSG.getRange(1, 1, 1, sgLastCol).getValues()[0]
+          : SHEET_SCHEMAS.SoalGasing;
+      var sgHdrLower = sgHdrRaw.map(function (h) {
+        return String(h || '').trim().toLowerCase();
+      });
+
+      var findSgCol = function (aliases) {
+        for (var a = 0; a < aliases.length; a++) {
+          var idx = sgHdrLower.indexOf(aliases[a].toLowerCase());
+          if (idx !== -1) return idx;
+        }
+        return -1;
+      };
+
+      var sgIdCol = findSgCol(['id_soal', 'id']);
+      var sgJudulCol = findSgCol(['judul_latihan', 'judul_soal', 'judul', 'title']);
+      var sgPertanyaanCol = findSgCol(['pertanyaan', 'soal', 'isi_soal', 'instruksi']);
+      var sgGambarCol = findSgCol(['gambar_soal', 'gambar', 'url_gambar']);
+      var sgBobotCol = findSgCol(['bobot', 'skor_maks', 'poin']);
+      var sgStatusCol = findSgCol(['status_aktif', 'status']);
+
+      if (sgIdCol === -1) sgIdCol = ensureSheetColumn(sheetSG, 'id_soal');
+      if (sgJudulCol === -1) sgJudulCol = ensureSheetColumn(sheetSG, 'judul_latihan');
+      if (sgPertanyaanCol === -1) sgPertanyaanCol = ensureSheetColumn(sheetSG, 'pertanyaan');
+      if (sgGambarCol === -1) sgGambarCol = ensureSheetColumn(sheetSG, 'gambar_soal');
+      if (sgBobotCol === -1) sgBobotCol = ensureSheetColumn(sheetSG, 'bobot');
+      if (sgStatusCol === -1) sgStatusCol = ensureSheetColumn(sheetSG, 'status_aktif');
+
+      var sgObj = body.soal_obj && typeof body.soal_obj === 'object' ? body.soal_obj : body;
+      var sgIdVal = String(sgObj.id_soal || sgObj.id || body.id_soal || body.id || '').trim();
+      var sgJudulVal = String(
+        sgObj.judul_latihan ||
+          sgObj.judul_soal ||
+          sgObj.judul ||
+          body.judul_latihan ||
+          body.judul_soal ||
+          body.judul ||
+          ''
+      ).trim();
+      var sgPertanyaanVal = String(
+        sgObj.pertanyaan || sgObj.soal || body.pertanyaan || body.soal || ''
+      ).trim();
+      var sgGambarVal = String(
+        sgObj.gambar_soal || sgObj.gambar || body.gambar_soal || body.gambar || ''
+      ).trim();
+      var rawBobot = sgObj.bobot !== undefined ? sgObj.bobot : body.bobot;
+      var sgBobotVal = rawBobot !== undefined && rawBobot !== '' ? Number(rawBobot) : 100;
+      if (isNaN(sgBobotVal)) sgBobotVal = 100;
+      var sgStatusVal = String(
+        sgObj.status_aktif || sgObj.status || body.status_aktif || body.status || 'AKTIF'
+      )
+        .trim()
+        .toUpperCase();
+
+      if (!sgIdVal) {
+        sgIdVal = 'GASING-' + Date.now();
+      }
+
+      var sgRows = sheetSG.getDataRange().getValues();
+      var sgTargetRow = -1;
+      var sgIdLower = sgIdVal.toLowerCase();
+      for (var sr = 1; sr < sgRows.length; sr++) {
+        var existingId = String(sgRows[sr][sgIdCol] || '').trim().toLowerCase();
+        if (existingId && existingId === sgIdLower) {
+          sgTargetRow = sr + 1;
+          break;
+        }
+      }
+
+      var maxCols = Math.max(
+        sheetSG.getLastColumn(),
+        sgIdCol + 1,
+        sgJudulCol + 1,
+        sgPertanyaanCol + 1,
+        sgGambarCol + 1,
+        sgBobotCol + 1,
+        sgStatusCol + 1
+      );
+
+      if (sgTargetRow > 0) {
+        sheetSG.getRange(sgTargetRow, sgIdCol + 1).setValue(sgIdVal);
+        sheetSG.getRange(sgTargetRow, sgJudulCol + 1).setValue(sgJudulVal);
+        sheetSG.getRange(sgTargetRow, sgPertanyaanCol + 1).setValue(sgPertanyaanVal);
+        sheetSG.getRange(sgTargetRow, sgGambarCol + 1).setValue(sgGambarVal);
+        sheetSG.getRange(sgTargetRow, sgBobotCol + 1).setValue(sgBobotVal);
+        sheetSG.getRange(sgTargetRow, sgStatusCol + 1).setValue(sgStatusVal);
+      } else {
+        var newSgRow = [];
+        for (var ci = 0; ci < maxCols; ci++) {
+          newSgRow.push('');
+        }
+        newSgRow[sgIdCol] = sgIdVal;
+        newSgRow[sgJudulCol] = sgJudulVal;
+        newSgRow[sgPertanyaanCol] = sgPertanyaanVal;
+        newSgRow[sgGambarCol] = sgGambarVal;
+        newSgRow[sgBobotCol] = sgBobotVal;
+        newSgRow[sgStatusCol] = sgStatusVal;
+        sheetSG.appendRow(newSgRow);
+      }
+
+      return jsonResponse({
+        status: 'ok',
+        message: 'Soal GASING berhasil disimpan.',
+        data: {
+          id_soal: sgIdVal,
+          judul_latihan: sgJudulVal,
+          pertanyaan: sgPertanyaanVal,
+          gambar_soal: sgGambarVal,
+          bobot: sgBobotVal,
+          status_aktif: sgStatusVal,
+        },
+      });
+    }
+
+    if (action === 'deleteSoalGasing') {
+      var sheetSGDel = getOrCreateSheet(ss, 'SoalGasing');
+      var rowsSGDel = sheetSGDel.getDataRange().getValues();
+      var hdrSGDel = rowsSGDel[0].map(function (h) {
+        return String(h || '').trim().toLowerCase();
+      });
+      var delSgIdIdx = hdrSGDel.indexOf('id_soal');
+      if (delSgIdIdx === -1) delSgIdIdx = hdrSGDel.indexOf('id');
+      var targetSgId = String(body.id_soal || body.id || '').trim().toLowerCase();
+      var removedSg = 0;
+
+      if (delSgIdIdx >= 0 && targetSgId) {
+        for (var sgr = rowsSGDel.length - 1; sgr >= 1; sgr--) {
+          if (String(rowsSGDel[sgr][delSgIdIdx] || '').trim().toLowerCase() === targetSgId) {
+            sheetSGDel.deleteRow(sgr + 1);
+            removedSg++;
+          }
+        }
+      }
+
+      return jsonResponse({
+        status: 'ok',
+        deletedCount: removedSg,
+        message: 'Soal GASING berhasil dihapus.',
+      });
+    }
+
     if (action === 'replaceSheet') {
       var sheetName = String(body.sheetName || '');
       var allowed = [
@@ -847,7 +998,15 @@ function doPost(e) {
       if (newRows.length > 0) {
         var rowMatrix = newRows.map(function (obj) {
           return headers.map(function (h) {
-            return obj[h] !== undefined && obj[h] !== null ? obj[h] : '';
+            if (obj[h] !== undefined && obj[h] !== null) return obj[h];
+            if (sheetName === 'SoalGasing') {
+              if (h === 'id_soal') return obj.id !== undefined ? obj.id : '';
+              if (h === 'judul_latihan') return obj.judul_soal || obj.judul || '';
+              if (h === 'pertanyaan') return obj.soal || '';
+              if (h === 'gambar_soal') return obj.gambar || '';
+              if (h === 'status_aktif') return obj.status || 'AKTIF';
+            }
+            return '';
           });
         });
         targetSheet.getRange(2, 1, rowMatrix.length, headers.length).setValues(rowMatrix);

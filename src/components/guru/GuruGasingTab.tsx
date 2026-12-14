@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Brush,
   CheckCircle2,
   Edit3,
   ExternalLink,
   KeyRound,
+  Loader2,
   Plus,
   Save,
   Trash2,
@@ -36,7 +38,15 @@ interface GuruGasingTabProps {
     updated: HasilGasingRow,
     artifact?: GasingAnnotationArtifact
   ) => Promise<boolean>;
-  onSaveSoalGasingList: (nextList: SoalGasingRow[]) => Promise<boolean>;
+  onSaveSoalGasing: (
+    nextList: SoalGasingRow[],
+    touchedItem?: SoalGasingRow,
+    isNew?: boolean
+  ) => Promise<{ ok: boolean; message: string }>;
+  onDeleteSoalGasing: (
+    idSoal: string,
+    nextList: SoalGasingRow[]
+  ) => Promise<{ ok: boolean; message: string }>;
   onSaveTokenGasing: (token: string) => Promise<void>;
   onPreviewDoc: (spec: DocReportSpec) => void;
 }
@@ -46,7 +56,8 @@ export function GuruGasingTab({
   hasilGasing,
   settings,
   onSaveKoreksiGasing,
-  onSaveSoalGasingList,
+  onSaveSoalGasing,
+  onDeleteSoalGasing,
   onSaveTokenGasing,
   onPreviewDoc,
 }: GuruGasingTabProps) {
@@ -66,6 +77,16 @@ export function GuruGasingTab({
   const [tokenDraft, setTokenDraft] = useState(settings.token_gasing);
   const [editingSoal, setEditingSoal] = useState<SoalGasingRow | null>(null);
   const [isNewSoal, setIsNewSoal] = useState(false);
+  const [isSavingSoal, setIsSavingSoal] = useState(false);
+  const [soalFormError, setSoalFormError] = useState('');
+  const [kelolaNotice, setKelolaNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setTokenDraft(settings.token_gasing);
+  }, [settings.token_gasing]);
 
   useEffect(() => {
     setAnnotatingTarget((prev) => {
@@ -99,6 +120,25 @@ export function GuruGasingTab({
       .reverse();
   }, [filterStatus, hasilGasing]);
 
+  const generateNextGasingId = (): string => {
+    const usedIds = new Set(soalGasing.map((s) => s.id_soal.trim().toLowerCase()));
+    let maxNum = 0;
+    soalGasing.forEach((s) => {
+      const m = s.id_soal.match(/(\d+)\s*$/);
+      if (m) {
+        const n = Number(m[1]);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      }
+    });
+    let candidateNum = Math.max(maxNum + 1, soalGasing.length + 1);
+    let candidate = `GASING-${String(candidateNum).padStart(2, '0')}`;
+    while (usedIds.has(candidate.toLowerCase())) {
+      candidateNum += 1;
+      candidate = `GASING-${String(candidateNum).padStart(2, '0')}`;
+    }
+    return candidate;
+  };
+
   const handleSaveGrade = async (row: HasilGasingRow, rowKey: string) => {
     setSavingKey(rowKey);
     const skorVal =
@@ -116,30 +156,84 @@ export function GuruGasingTab({
 
   const handleToggleStatusSoal = async (soal: SoalGasingRow) => {
     const nextStatus = soal.status_aktif.toUpperCase() === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const updatedItem: SoalGasingRow = { ...soal, status_aktif: nextStatus };
     const nextList = soalGasing.map((s) =>
-      s.id_soal === soal.id_soal ? { ...s, status_aktif: nextStatus } : s
+      s.id_soal === soal.id_soal ? updatedItem : s
     );
-    await onSaveSoalGasingList(nextList);
+    const res = await onSaveSoalGasing(nextList, updatedItem, false);
+    setKelolaNotice({
+      type: res.ok ? 'success' : 'error',
+      text: res.message,
+    });
   };
 
   const handleDeleteSoal = async (idSoal: string) => {
     const nextList = soalGasing.filter((s) => s.id_soal !== idSoal);
-    await onSaveSoalGasingList(nextList);
+    const res = await onDeleteSoalGasing(idSoal, nextList);
+    setKelolaNotice({
+      type: res.ok ? 'success' : 'error',
+      text: res.message,
+    });
   };
 
   const handleSaveSoalForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingSoal) return;
-    let nextList: SoalGasingRow[];
-    if (isNewSoal) {
-      nextList = [...soalGasing, editingSoal];
-    } else {
-      nextList = soalGasing.map((s) => (s.id_soal === editingSoal.id_soal ? editingSoal : s));
+    if (!editingSoal || isSavingSoal) return;
+
+    const cleanId = editingSoal.id_soal.trim();
+    const cleanJudul = editingSoal.judul_latihan.trim();
+    const cleanPertanyaan = editingSoal.pertanyaan.trim();
+    const cleanGambar = editingSoal.gambar_soal.trim();
+    const cleanBobot = Number.isFinite(Number(editingSoal.bobot))
+      ? Math.max(1, Number(editingSoal.bobot))
+      : 100;
+    const cleanStatus = (editingSoal.status_aktif || 'AKTIF').trim().toUpperCase();
+
+    if (!cleanId || !cleanJudul || !cleanPertanyaan) {
+      setSoalFormError('ID Soal, Judul Latihan, dan Pertanyaan wajib diisi.');
+      return;
     }
-    const ok = await onSaveSoalGasingList(nextList);
-    if (ok) {
+
+    if (
+      isNewSoal &&
+      soalGasing.some((s) => s.id_soal.trim().toLowerCase() === cleanId.toLowerCase())
+    ) {
+      setSoalFormError(`ID Soal "${cleanId}" sudah ada. Silakan gunakan ID lain.`);
+      return;
+    }
+
+    const cleanItem: SoalGasingRow = {
+      id_soal: cleanId,
+      judul_latihan: cleanJudul,
+      pertanyaan: cleanPertanyaan,
+      gambar_soal: cleanGambar,
+      bobot: cleanBobot,
+      status_aktif: cleanStatus,
+    };
+
+    const nextList: SoalGasingRow[] = isNewSoal
+      ? [...soalGasing, cleanItem]
+      : soalGasing.map((s) =>
+          s.id_soal.trim().toLowerCase() === cleanId.toLowerCase() ? cleanItem : s
+        );
+
+    setSoalFormError('');
+    setIsSavingSoal(true);
+    try {
+      const res = await onSaveSoalGasing(nextList, cleanItem, isNewSoal);
+      setKelolaNotice({
+        type: res.ok ? 'success' : 'error',
+        text: res.message,
+      });
       setEditingSoal(null);
       setIsNewSoal(false);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan soal GASING.';
+      setSoalFormError(msg);
+      setKelolaNotice({ type: 'error', text: msg });
+    } finally {
+      setIsSavingSoal(false);
     }
   };
 
@@ -533,9 +627,10 @@ export function GuruGasingTab({
             <button
               type="button"
               onClick={() => {
+                setSoalFormError('');
                 setIsNewSoal(true);
                 setEditingSoal({
-                  id_soal: `GASING-${String(soalGasing.length + 1).padStart(2, '0')}`,
+                  id_soal: generateNextGasingId(),
                   judul_latihan: '',
                   pertanyaan: '',
                   gambar_soal: '',
@@ -548,6 +643,33 @@ export function GuruGasingTab({
               <Plus className="w-4 h-4" /> Tambah Soal GASING
             </button>
           </div>
+
+          {kelolaNotice && (
+            <div
+              className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm ${
+                kelolaNotice.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {kelolaNotice.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                )}
+                <span>{kelolaNotice.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKelolaNotice(null)}
+                className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                aria-label="Tutup pemberitahuan"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Soal List */}
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
@@ -593,6 +715,7 @@ export function GuruGasingTab({
                           <button
                             type="button"
                             onClick={() => {
+                              setSoalFormError('');
                               setIsNewSoal(false);
                               setEditingSoal({ ...s });
                             }}
@@ -665,12 +788,25 @@ export function GuruGasingTab({
               </h4>
               <button
                 type="button"
-                onClick={() => setEditingSoal(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                disabled={isSavingSoal}
+                onClick={() => {
+                  if (!isSavingSoal) {
+                    setSoalFormError('');
+                    setEditingSoal(null);
+                  }
+                }}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {soalFormError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{soalFormError}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -756,16 +892,30 @@ export function GuruGasingTab({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditingSoal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                disabled={isSavingSoal}
+                onClick={() => {
+                  if (!isSavingSoal) {
+                    setSoalFormError('');
+                    setEditingSoal(null);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                disabled={isSavingSoal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
               >
-                Simpan Soal GASING
+                {isSavingSoal ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  'Simpan Soal GASING'
+                )}
               </button>
             </div>
           </form>

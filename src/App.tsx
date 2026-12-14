@@ -13,7 +13,12 @@ import {
   PortalDatabase,
 } from './types/portal';
 import { FALLBACK_PORTAL_DATA } from './data/fallbackData';
-import { extractSettings, fetchAllPortalData } from './services/gasApi';
+import {
+  extractSettings,
+  fetchAllPortalData,
+  loadLocalSoalGasing,
+  mergeSoalGasingLists,
+} from './services/gasApi';
 import { WelcomeView } from './components/WelcomeView';
 import { MateriView } from './components/MateriView';
 import { EvaluasiView } from './components/EvaluasiView';
@@ -28,7 +33,14 @@ const VIEW_TRANSITION = {
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('welcome');
-  const [db, setDb] = useState<PortalDatabase>(() => structuredClone(FALLBACK_PORTAL_DATA));
+  const [db, setDb] = useState<PortalDatabase>(() => {
+    const base = structuredClone(FALLBACK_PORTAL_DATA);
+    const localSoalGasing = loadLocalSoalGasing();
+    if (localSoalGasing.length > 0) {
+      base.SoalGasing = mergeSoalGasingLists(base.SoalGasing, localSoalGasing);
+    }
+    return base;
+  });
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('loading');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
@@ -44,7 +56,10 @@ export default function App() {
 
     try {
       const result = await fetchAllPortalData();
-      setDb(result.data);
+      setDb(() => ({
+        ...result.data,
+        SoalGasing: mergeSoalGasingLists(result.data.SoalGasing, loadLocalSoalGasing()),
+      }));
       setConnectionMode(result.isLive ? 'live' : 'fallback');
       setErrorMessage(result.errorMessage);
       if (result.isLive) {

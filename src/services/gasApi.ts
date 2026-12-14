@@ -214,16 +214,254 @@ function normalizePengaturan(rows: unknown[]): PengaturanRow[] {
   }));
 }
 
+const SOAL_GASING_STORAGE_KEY = 'sdn1_dauhwaru_soal_gasing_v1';
+const SOAL_GASING_OVERRIDES_KEY = 'sdn1_dauhwaru_soal_gasing_overrides_v1';
+const SOAL_GASING_DELETED_KEY = 'sdn1_dauhwaru_soal_gasing_deleted_v1';
+const SOAL_GASING_OVERRIDE_TTL_MS = 5 * 60 * 1000;
+
+function normSoalId(id: string): string {
+  return String(id || '').trim().toLowerCase();
+}
+
+function normSoalTitle(title: string): string {
+  return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeSoalGasingRow(r: any, idx = 0): SoalGasingRow | null {
+  if (!r || typeof r !== 'object') return null;
+  const idSoal = toStr(
+    r?.id_soal ?? r?.id ?? r?.ID_Soal ?? r?.ID ?? r?.kode_soal
+  ).trim();
+  const judulLatihan = toStr(
+    r?.judul_latihan ??
+      r?.judul_soal ??
+      r?.judul ??
+      r?.Judul_Latihan ??
+      r?.Judul ??
+      r?.title
+  ).trim();
+  const pertanyaan = toStr(
+    r?.pertanyaan ??
+      r?.soal ??
+      r?.isi_soal ??
+      r?.instruksi ??
+      r?.Pertanyaan ??
+      r?.question
+  ).trim();
+
+  if (!idSoal && !judulLatihan && !pertanyaan) return null;
+
+  return {
+    id_soal: idSoal || `GASING-${String(idx + 1).padStart(2, '0')}`,
+    judul_latihan: judulLatihan,
+    pertanyaan,
+    gambar_soal: toStr(
+      r?.gambar_soal ?? r?.gambar ?? r?.url_gambar ?? r?.image_url
+    ).trim(),
+    bobot: toNum(r?.bobot ?? r?.Bobot ?? r?.skor_maks ?? r?.poin, 100),
+    status_aktif: (
+      toStr(r?.status_aktif ?? r?.status ?? r?.Status_Aktif ?? r?.Status).trim() ||
+      'AKTIF'
+    ).toUpperCase(),
+  };
+}
+
 function normalizeSoalGasing(rows: unknown[]): SoalGasingRow[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map((r: any) => ({
-    id_soal: toStr(r?.id_soal),
-    judul_latihan: toStr(r?.judul_latihan),
-    pertanyaan: toStr(r?.pertanyaan),
-    gambar_soal: toStr(r?.gambar_soal),
-    bobot: toNum(r?.bobot, 100),
-    status_aktif: toStr(r?.status_aktif || 'AKTIF').toUpperCase(),
-  }));
+  const out: SoalGasingRow[] = [];
+  rows.forEach((r, idx) => {
+    const normalized = normalizeSoalGasingRow(r, idx);
+    if (normalized) out.push(normalized);
+  });
+  return out;
+}
+
+export function loadLocalSoalGasing(): SoalGasingRow[] {
+  try {
+    const raw = localStorage.getItem(SOAL_GASING_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return normalizeSoalGasing(parsed);
+  } catch {
+    return [];
+  }
+}
+
+function getDeletedSoalGasingIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SOAL_GASING_DELETED_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map((x) => normSoalId(String(x)))) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function setDeletedSoalGasingIds(ids: Set<string>): void {
+  try {
+    localStorage.setItem(SOAL_GASING_DELETED_KEY, JSON.stringify(Array.from(ids)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+interface SoalGasingOverrideEntry {
+  item: SoalGasingRow;
+  updatedAt: number;
+}
+
+function getSoalGasingOverrides(): Record<string, SoalGasingOverrideEntry> {
+  try {
+    const raw = localStorage.getItem(SOAL_GASING_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function setSoalGasingOverrides(map: Record<string, SoalGasingOverrideEntry>): void {
+  try {
+    localStorage.setItem(SOAL_GASING_OVERRIDES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function saveSoalGasingLocalState(
+  nextList: SoalGasingRow[],
+  touchedItem?: SoalGasingRow
+): void {
+  try {
+    localStorage.setItem(SOAL_GASING_STORAGE_KEY, JSON.stringify(nextList));
+  } catch {
+    // ignore storage errors
+  }
+
+  if (touchedItem) {
+    const idKey = normSoalId(touchedItem.id_soal);
+    if (idKey) {
+      const deleted = getDeletedSoalGasingIds();
+      if (deleted.has(idKey)) {
+        deleted.delete(idKey);
+        setDeletedSoalGasingIds(deleted);
+      }
+      const overrides = getSoalGasingOverrides();
+      overrides[idKey] = { item: touchedItem, updatedAt: Date.now() };
+      setSoalGasingOverrides(overrides);
+    }
+  }
+}
+
+export function markSoalGasingDeletedLocal(
+  idSoal: string,
+  nextList: SoalGasingRow[]
+): void {
+  const idKey = normSoalId(idSoal);
+  try {
+    localStorage.setItem(SOAL_GASING_STORAGE_KEY, JSON.stringify(nextList));
+  } catch {
+    // ignore storage errors
+  }
+
+  if (idKey) {
+    const deleted = getDeletedSoalGasingIds();
+    deleted.add(idKey);
+    setDeletedSoalGasingIds(deleted);
+
+    const overrides = getSoalGasingOverrides();
+    if (overrides[idKey]) {
+      delete overrides[idKey];
+      setSoalGasingOverrides(overrides);
+    }
+  }
+}
+
+function soalMatchesServer(a: SoalGasingRow, b: SoalGasingRow): boolean {
+  return (
+    normSoalId(a.id_soal) === normSoalId(b.id_soal) &&
+    normSoalTitle(a.judul_latihan) === normSoalTitle(b.judul_latihan) &&
+    a.pertanyaan.trim() === b.pertanyaan.trim() &&
+    Number(a.bobot) === Number(b.bobot) &&
+    a.status_aktif.toUpperCase() === b.status_aktif.toUpperCase()
+  );
+}
+
+export function mergeSoalGasingLists(
+  serverRows: SoalGasingRow[],
+  localRows: SoalGasingRow[] = loadLocalSoalGasing()
+): SoalGasingRow[] {
+  const deletedIds = getDeletedSoalGasingIds();
+  const overrides = getSoalGasingOverrides();
+  const now = Date.now();
+  let overridesDirty = false;
+
+  const filteredServer = (Array.isArray(serverRows) ? serverRows : []).filter(
+    (s) => !deletedIds.has(normSoalId(s.id_soal))
+  );
+
+  // Clean deletedIds that the server has already dropped
+  if (Array.isArray(serverRows) && serverRows.length > 0 && deletedIds.size > 0) {
+    const serverIdSet = new Set(serverRows.map((s) => normSoalId(s.id_soal)));
+    let deletedDirty = false;
+    deletedIds.forEach((delId) => {
+      if (!serverIdSet.has(delId)) {
+        deletedIds.delete(delId);
+        deletedDirty = true;
+      }
+    });
+    if (deletedDirty) {
+      setDeletedSoalGasingIds(deletedIds);
+    }
+  }
+
+  const merged: SoalGasingRow[] = [];
+  const seenIds = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  for (const srv of filteredServer) {
+    const idKey = normSoalId(srv.id_soal);
+    const titleKey = normSoalTitle(srv.judul_latihan);
+    const override = overrides[idKey];
+
+    let resolved = srv;
+    if (override) {
+      const isFresh = now - override.updatedAt < SOAL_GASING_OVERRIDE_TTL_MS;
+      if (soalMatchesServer(srv, override.item)) {
+        delete overrides[idKey];
+        overridesDirty = true;
+      } else if (isFresh) {
+        resolved = override.item;
+      }
+    }
+
+    if (idKey && seenIds.has(idKey)) continue;
+    if (idKey) seenIds.add(idKey);
+    if (titleKey) seenTitles.add(titleKey);
+    merged.push(resolved);
+  }
+
+  for (const loc of localRows) {
+    const idKey = normSoalId(loc.id_soal);
+    const titleKey = normSoalTitle(loc.judul_latihan);
+    if (idKey && deletedIds.has(idKey)) continue;
+
+    const matchedById = Boolean(idKey && seenIds.has(idKey));
+    const matchedByTitle = Boolean(titleKey && seenTitles.has(titleKey));
+    if (matchedById || matchedByTitle) continue;
+
+    if (idKey) seenIds.add(idKey);
+    if (titleKey) seenTitles.add(titleKey);
+    merged.push(loc);
+  }
+
+  if (overridesDirty) {
+    setSoalGasingOverrides(overrides);
+  }
+
+  return merged;
 }
 
 const GASING_KOREKSI_STORAGE_KEY = 'sdn1_dauhwaru_gasing_koreksi_v1';
@@ -533,6 +771,16 @@ export async function fetchAllPortalData(): Promise<{
       }
     }
 
+    const rawSoalGasing =
+      payload.SoalGasing ??
+      payload.Soal_Gasing ??
+      payload.soal_gasing ??
+      payload.soalGasing ??
+      payload.gasing_soal ??
+      [];
+    const serverSoalGasing = normalizeSoalGasing(rawSoalGasing);
+    const mergedSoalGasing = mergeSoalGasingLists(serverSoalGasing, loadLocalSoalGasing());
+
     // IMPORTANT: Keep actual spreadsheet arrays even if empty — NEVER overwrite live data with dummy data
     const liveData: PortalDatabase = {
       DataSiswa: normalizeDataSiswa(
@@ -543,7 +791,7 @@ export async function fetchAllPortalData(): Promise<{
       HasilUjian: normalizeHasilUjian(payload.HasilUjian ?? payload.hasil ?? []),
       KisiKisi: normalizeKisiKisi(payload.KisiKisi ?? payload.kisi_kisi ?? []),
       Pengaturan: normalizePengaturan(payload.Pengaturan ?? payload.pengaturan ?? []),
-      SoalGasing: normalizeSoalGasing(payload.SoalGasing ?? payload.soal_gasing ?? []),
+      SoalGasing: mergedSoalGasing,
       HasilGasing: normalizeHasilGasing(payload.HasilGasing ?? payload.hasil_gasing ?? []),
       AdministrasiGuru: resolvedAdminDocs,
     };
@@ -551,9 +799,14 @@ export async function fetchAllPortalData(): Promise<{
     return { data: liveData, isLive: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal terhubung ke Spreadsheet';
+    const localSoalGasing = loadLocalSoalGasing();
     return {
       data: {
         ...structuredClone(FALLBACK_PORTAL_DATA),
+        SoalGasing:
+          localSoalGasing.length > 0
+            ? mergeSoalGasingLists(FALLBACK_PORTAL_DATA.SoalGasing, localSoalGasing)
+            : structuredClone(FALLBACK_PORTAL_DATA.SoalGasing),
         AdministrasiGuru: loadGuruAdminDocs(),
       },
       isLive: false,

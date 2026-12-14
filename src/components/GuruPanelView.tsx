@@ -30,10 +30,12 @@ import {
   getAdminDocsPin,
   getHasilRowKey,
   markHasilRowsDeleted,
+  markSoalGasingDeletedLocal,
   postGasAction,
   saveGasingCorrectionLocal,
   saveKoreksiOverride,
   saveSignatoriesLocal,
+  saveSoalGasingLocalState,
   settingsToRows,
 } from '../services/gasApi';
 import { downloadTextFile, resolveDriveImageUrl } from '../utils/helpers';
@@ -527,6 +529,93 @@ export function GuruPanelView({
       res.ok ? `Sheet ${sheetName} diperbarui.` : res.message || `Gagal memperbarui ${sheetName}.`
     );
     return res.ok;
+  };
+
+  const handleSaveSoalGasing = async (
+    nextList: SoalGasingRow[],
+    touchedItem?: SoalGasingRow,
+    isNew?: boolean
+  ): Promise<{ ok: boolean; message: string }> => {
+    saveSoalGasingLocalState(nextList, touchedItem);
+    onUpdateDb((prev) => ({ ...prev, SoalGasing: nextList }));
+
+    const payload: Record<string, unknown> = touchedItem
+      ? {
+          id_soal: touchedItem.id_soal,
+          id: touchedItem.id_soal,
+          judul_latihan: touchedItem.judul_latihan,
+          judul_soal: touchedItem.judul_latihan,
+          judul: touchedItem.judul_latihan,
+          pertanyaan: touchedItem.pertanyaan,
+          soal: touchedItem.pertanyaan,
+          gambar_soal: touchedItem.gambar_soal,
+          gambar: touchedItem.gambar_soal,
+          bobot: touchedItem.bobot,
+          status_aktif: touchedItem.status_aktif,
+          status: touchedItem.status_aktif,
+          is_new: Boolean(isNew),
+          soal_obj: touchedItem,
+          rows: nextList,
+        }
+      : { sheetName: 'SoalGasing', rows: nextList };
+
+    let res = await postGasAction(
+      touchedItem ? 'saveSoalGasing' : 'replaceSheet',
+      payload,
+      connectionMode === 'live'
+    );
+
+    if (connectionMode === 'live' && touchedItem && !res.ok) {
+      const fallbackRes = await postGasAction(
+        'replaceSheet',
+        { sheetName: 'SoalGasing', rows: nextList },
+        true
+      );
+      if (fallbackRes.ok) {
+        res = fallbackRes;
+      }
+    }
+
+    const msg = res.ok
+      ? connectionMode === 'live'
+        ? 'Soal GASING berhasil disimpan ke server dan tersimpan aman.'
+        : 'Soal GASING disimpan di mode demo/lokal.'
+      : `${res.message || 'Gagal menyimpan soal GASING ke server.'} Soal tetap dipertahankan di penyimpanan lokal browser.`;
+
+    flashToast(msg);
+    return { ok: res.ok, message: msg };
+  };
+
+  const handleDeleteSoalGasing = async (
+    idSoal: string,
+    nextList: SoalGasingRow[]
+  ): Promise<{ ok: boolean; message: string }> => {
+    markSoalGasingDeletedLocal(idSoal, nextList);
+    onUpdateDb((prev) => ({ ...prev, SoalGasing: nextList }));
+
+    let res = await postGasAction(
+      'deleteSoalGasing',
+      { id_soal: idSoal, id: idSoal, rows: nextList },
+      connectionMode === 'live'
+    );
+
+    if (connectionMode === 'live' && !res.ok) {
+      const fallbackRes = await postGasAction(
+        'replaceSheet',
+        { sheetName: 'SoalGasing', rows: nextList },
+        true
+      );
+      if (fallbackRes.ok) {
+        res = fallbackRes;
+      }
+    }
+
+    const msg = res.ok
+      ? `Soal ${idSoal} berhasil dihapus.`
+      : `${res.message || 'Gagal menghapus soal di server.'} Soal dihapus dari daftar lokal.`;
+
+    flashToast(msg);
+    return { ok: res.ok, message: msg };
   };
 
   const handleDeleteHasilUjian = async (targets: HasilUjianRow[]): Promise<boolean> => {
@@ -1109,7 +1198,8 @@ export function GuruPanelView({
                   hasilGasing={db.HasilGasing}
                   settings={settings}
                   onSaveKoreksiGasing={handleSaveKoreksiGasing}
-                  onSaveSoalGasingList={(next: SoalGasingRow[]) => replaceSheetHelper('SoalGasing', next)}
+                  onSaveSoalGasing={handleSaveSoalGasing}
+                  onDeleteSoalGasing={handleDeleteSoalGasing}
                   onSaveTokenGasing={async (tok) => {
                     await saveSettingsPartial({ token_gasing: tok }, 'Token GASING');
                   }}
