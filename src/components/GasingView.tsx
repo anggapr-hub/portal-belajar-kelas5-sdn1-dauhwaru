@@ -14,6 +14,7 @@ import {
 import {
   AppSettings,
   ConnectionMode,
+  DataSiswaRow,
   HasilGasingRow,
   SoalGasingRow,
   StudentIdentity,
@@ -48,6 +49,7 @@ interface GasingPhotoInspection {
 interface GasingViewProps {
   soalGasing: SoalGasingRow[];
   hasilGasing: HasilGasingRow[];
+  dataSiswa?: DataSiswaRow[];
   settings: AppSettings;
   connectionMode: ConnectionMode;
   isRefreshing: boolean;
@@ -61,6 +63,7 @@ interface GasingViewProps {
 export function GasingView({
   soalGasing,
   hasilGasing,
+  dataSiswa = [],
   settings,
   connectionMode,
   isRefreshing,
@@ -257,26 +260,26 @@ export function GasingView({
         lastSyncedAt={lastSyncedAt}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-8 sm:pb-10 space-y-5">
         {/* Banner Header */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <GasingLogo className="w-14 h-14 border border-slate-200 p-1.5" />
+        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <GasingLogo className="w-12 h-12 sm:w-14 sm:h-14 border border-slate-200 p-1.5 shadow-2xs" />
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Ruang Latihan Matematika GASING</h2>
-              <p className="text-sm text-slate-600">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900">Ruang Latihan Matematika GASING</h2>
+              <p className="text-xs sm:text-sm text-slate-600">
                 Kerjakan soal mencongak / hitung di buku tulismu, lalu foto dan unggah hasilnya untuk dinilai guru.
               </p>
             </div>
           </div>
 
-          <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl self-start sm:self-center">
+          <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl self-start sm:self-center shadow-2xs">
             <button
               type="button"
               onClick={() => setSubTab('latihan')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 subTab === 'latihan'
-                  ? 'bg-white text-emerald-700 shadow-sm'
+                  ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -285,9 +288,9 @@ export function GasingView({
             <button
               type="button"
               onClick={() => setSubTab('cek')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 subTab === 'cek'
-                  ? 'bg-white text-emerald-700 shadow-sm'
+                  ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -329,7 +332,7 @@ export function GasingView({
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left: Daftar Soal GASING Aktif */}
-              <div className="lg:col-span-6 space-y-4">
+              <div className="lg:col-span-6 space-y-3.5">
                 <h3 className="text-sm font-bold text-slate-700">
                   Pilih Latihan Aktif (Urutan Diacak)
                 </h3>
@@ -340,10 +343,10 @@ export function GasingView({
                     <div
                       key={soal.id_soal}
                       onClick={() => setSelectedSoalId(soal.id_soal)}
-                      className={`p-5 rounded-2xl border transition-colors cursor-pointer space-y-3 ${
+                      className={`p-4 sm:p-5 rounded-2xl border transition-all duration-150 active:scale-[0.995] cursor-pointer space-y-2.5 ${
                         selected
-                          ? 'bg-emerald-50/70 border-emerald-500'
-                          : 'bg-white border-slate-200 hover:border-emerald-300'
+                          ? 'bg-emerald-50/80 border-emerald-500 shadow-xs'
+                          : 'bg-white border-slate-200 hover:border-emerald-300 shadow-2xs'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -375,9 +378,9 @@ export function GasingView({
               </div>
 
               {/* Right: Form Identitas & Unggah Foto Pekerjaan */}
-              <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="lg:col-span-6 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 space-y-4 shadow-sm shadow-slate-200/50">
                 {submitSuccess && (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2">
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1.5">
                     <div className="flex items-center gap-2 font-bold text-sm">
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                       Foto Pekerjaan Berhasil Dikirim!
@@ -388,7 +391,7 @@ export function GasingView({
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">
                       Kirim Foto Pekerjaan Buku Tulis
@@ -401,15 +404,19 @@ export function GasingView({
                     </p>
                   </div>
 
-                  <StudentIdentityForm identity={identity} onChange={setIdentity} />
+                  <StudentIdentityForm
+                    identity={identity}
+                    onChange={setIdentity}
+                    studentsList={dataSiswa}
+                  />
 
                   <div className="space-y-2 pt-2 border-t border-slate-100">
                     <label className="block text-xs font-bold text-slate-700">
                       Foto Hasil Pekerjaan (Otomatis Dikompres) <span className="text-red-600">*</span>
                     </label>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-sm font-medium cursor-pointer transition-colors">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                      <label className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 active:scale-[0.985] text-sm font-medium cursor-pointer transition-all duration-150">
                         <Camera className="w-4 h-4 shrink-0" />
                         <span>Ambil Foto Kamera</span>
                         <input
@@ -421,7 +428,7 @@ export function GasingView({
                         />
                       </label>
 
-                      <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-sm font-medium cursor-pointer transition-colors">
+                      <label className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.985] text-sm font-medium cursor-pointer transition-all duration-150">
                         <Upload className="w-4 h-4 shrink-0" />
                         <span>Pilih File Gambar</span>
                         <input
@@ -473,7 +480,7 @@ export function GasingView({
                   <button
                     type="submit"
                     disabled={isSubmitting || isCompressing}
-                    className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
+                    className="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow-sm shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] transition-all duration-150 cursor-pointer disabled:opacity-60"
                   >
                     {isSubmitting ? 'Mengunggah ke Google Drive...' : 'Kirim Pekerjaan GASING'}
                   </button>
@@ -792,7 +799,7 @@ export function GasingView({
 
       <BackToHomeBar onBack={onBack} maxWidthClass="max-w-6xl" />
 
-      <PortalFooter />
+      <PortalFooter hasFloatingBackBar />
     </div>
   );
 }

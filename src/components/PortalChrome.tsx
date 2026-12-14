@@ -79,9 +79,13 @@ export function ConnectionStatusStrip({
     : '';
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
+    <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 text-xs text-slate-600">
       {connectionMode === 'live' && (
         <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium whitespace-nowrap">
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
+          </span>
           <Wifi className="w-3.5 h-3.5 shrink-0" />
           <span>Terhubung · Sinkron Otomatis</span>
           {timeLabel && (
@@ -92,26 +96,26 @@ export function ConnectionStatusStrip({
       {connectionMode === 'loading' && (
         <span className="inline-flex items-center gap-1.5 text-sky-700 font-medium whitespace-nowrap">
           <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-          Memuat Data Spreadsheet...
+          <span>Memuat Data Spreadsheet...</span>
         </span>
       )}
       {connectionMode === 'fallback' && (
         <span
-          className="inline-flex items-center gap-1.5 text-amber-700 font-medium"
+          className="inline-flex items-center gap-1.5 text-amber-700 font-medium whitespace-nowrap"
           title={errorMessage || 'Tidak dapat terhubung ke Google Apps Script'}
         >
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
-          Mode Pratinjau (Koneksi Terbatas)
+          <span>Mode Pratinjau (Koneksi Terbatas)</span>
         </span>
       )}
       <button
         type="button"
         onClick={onRefresh}
         disabled={isRefreshing}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/90 bg-white text-slate-700 font-semibold shadow-2xs hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-[0.98] transition-all duration-150 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-        Segarkan Data
+        <span>Segarkan Data</span>
       </button>
     </div>
   );
@@ -139,7 +143,7 @@ export function StudentSubHeader({
     <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
       {/* Top Utility Bar: Sync Status (without top Back button) */}
       <div className="bg-slate-50/90 border-b border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
           <span className="text-xs font-medium text-slate-500">
             SD Negeri 1 Dauh Waru · Kelas 5
           </span>
@@ -174,12 +178,12 @@ export function BackToHomeBar({
 }) {
   return (
     <>
-      <div className="no-print h-14 sm:h-4" aria-hidden="true" />
+      <div className="no-print h-16 sm:h-14" aria-hidden="true" />
       <div className="no-print fixed bottom-4 left-4 sm:bottom-5 sm:left-6 z-40 pointer-events-none">
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-slate-900/92 backdrop-blur-md text-white hover:bg-slate-900 hover:-translate-y-0.5 active:scale-[0.98] text-xs font-semibold shadow-lg shadow-slate-900/15 ring-1 ring-white/15 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap"
+          className="pointer-events-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-slate-900/95 backdrop-blur-md text-white hover:bg-slate-900 hover:-translate-y-0.5 active:scale-[0.98] text-xs font-semibold shadow-lg shadow-slate-900/20 ring-1 ring-white/15 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>Kembali ke Halaman Utama</span>
@@ -189,9 +193,17 @@ export function BackToHomeBar({
   );
 }
 
-export function PortalFooter() {
+export function PortalFooter({
+  hasFloatingBackBar = false,
+}: {
+  hasFloatingBackBar?: boolean;
+}) {
   return (
-    <footer className="no-print w-full border-t border-slate-200/80 bg-white/90 py-3.5 px-4 text-center text-xs text-slate-600">
+    <footer
+      className={`no-print w-full border-t border-slate-200/80 bg-white/90 px-4 text-center text-xs text-slate-600 ${
+        hasFloatingBackBar ? 'pt-3.5 pb-16 sm:py-4 sm:px-64' : 'py-3.5'
+      }`}
+    >
       <p className="truncate">Copyright © I G N Pt. Angga Pr.</p>
     </footer>
   );

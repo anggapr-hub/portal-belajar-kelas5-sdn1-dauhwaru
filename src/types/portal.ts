@@ -1,4 +1,4 @@
-export type JenisTes = 'UH' | 'SAS' | 'SAT';
+export type JenisTes = 'UH' | 'STS' | 'SAS' | 'SAT';
 
 export type TipeSoal = 'PG' | 'PGK' | 'PGK_BS' | 'URAIAN' | 'TERBUKA';
 
@@ -111,10 +111,11 @@ export interface GasingStrokePoint {
 }
 
 export interface GasingStroke {
-  tool: 'pen' | 'eraser';
+  tool: 'pen' | 'eraser' | 'text';
   color: string;
   size: number;
   points: GasingStrokePoint[];
+  text?: string;
 }
 
 export interface GasingAnnotationArtifact {
@@ -138,7 +139,15 @@ export interface HasilGasingRow {
   annotated_overlay_url?: string;
 }
 
+export interface DataSiswaRow {
+  no_absen: string;
+  nama_siswa: string;
+  jenis_kelamin?: string;
+  nisn?: string;
+}
+
 export interface PortalDatabase {
+  DataSiswa: DataSiswaRow[];
   Materi: MateriRow[];
   BankSoal: BankSoalRow[];
   HasilUjian: HasilUjianRow[];

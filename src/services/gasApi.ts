@@ -1,6 +1,7 @@
 import {
   AppSettings,
   BankSoalRow,
+  DataSiswaRow,
   GasingAnnotationArtifact,
   GasingStroke,
   HasilGasingRow,
@@ -51,6 +52,18 @@ function toNum(val: unknown, fallback = 0): number {
   if (val === null || val === undefined || val === '') return fallback;
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeDataSiswa(rows: unknown[]): DataSiswaRow[] {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((r: any) => ({
+      no_absen: toStr(r?.no_absen ?? r?.nis_absen ?? r?.absen ?? r?.nis).trim(),
+      nama_siswa: toStr(r?.nama_siswa ?? r?.nama_lengkap ?? r?.nama).trim(),
+      jenis_kelamin: toStr(r?.jenis_kelamin ?? r?.jk).trim(),
+      nisn: toStr(r?.nisn).trim(),
+    }))
+    .filter((s) => s.nama_siswa !== '');
 }
 
 function normalizeMateri(rows: unknown[]): MateriRow[] {
@@ -409,6 +422,7 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
       skor: r?.skor === '' || r?.skor === null || r?.skor === undefined ? '' : toNum(r?.skor, 0),
       catatan_guru: toStr(r?.catatan_guru),
       status: toStr(r?.status || 'Menunggu Koreksi'),
+      annotated_composite_url: toStr(r?.link_foto_koreksi) || undefined,
     };
     const saved =
       savedMap[getGasingRowKey(normalized)] || savedMap[getGasingFallbackKey(normalized)];
@@ -421,7 +435,8 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
           normalized.status && !normalized.status.toLowerCase().includes('menunggu')
             ? normalized.status
             : saved.status || normalized.status,
-        annotated_composite_url: saved.compositeDataUrl || undefined,
+        annotated_composite_url:
+          saved.compositeDataUrl || normalized.annotated_composite_url || undefined,
         annotated_overlay_url: saved.overlayDataUrl || undefined,
       };
     }
@@ -456,6 +471,9 @@ export async function fetchAllPortalData(): Promise<{
 
     // IMPORTANT: Keep actual spreadsheet arrays even if empty — NEVER overwrite live data with dummy data
     const liveData: PortalDatabase = {
+      DataSiswa: normalizeDataSiswa(
+        payload.Data_Siswa ?? payload.DataSiswa ?? payload.data_siswa ?? []
+      ),
       Materi: normalizeMateri(payload.Materi ?? payload.materi ?? []),
       BankSoal: normalizeBankSoal(payload.BankSoal ?? payload.soal ?? []),
       HasilUjian: normalizeHasilUjian(payload.HasilUjian ?? payload.hasil ?? []),
@@ -591,7 +609,10 @@ export function extractSettings(rows: PengaturanRow[]): AppSettings {
     token_gasing: map.get('token_gasing') || '',
     nama_kepsek: serverNamaKepsek || localSig?.nama_kepsek || '',
     nip_kepsek: serverNipKepsek || localSig?.nip_kepsek || '',
-    nama_guru: serverNamaGuru || localSig?.nama_guru || '',
+    nama_guru:
+      serverNamaGuru ||
+      localSig?.nama_guru ||
+      'I Gusti Ngurah Putu Angga Prawita, S.Pd.',
     nip_guru: serverNipGuru || localSig?.nip_guru || '',
   };
 }

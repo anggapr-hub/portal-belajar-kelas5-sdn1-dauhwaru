@@ -166,9 +166,9 @@ export function MateriView({
         lastSyncedAt={lastSyncedAt}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-8 sm:pb-10 space-y-5 sm:space-y-6">
         {/* Hero Greeting Banner */}
-        <section className="rounded-2xl bg-gradient-to-r from-emerald-600 to-sky-600 text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <section className="rounded-2xl bg-gradient-to-r from-emerald-600 to-sky-600 text-white p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm shadow-emerald-900/10">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold">Jelajahi Materi Pembelajaran Kelas 5</h2>
             <p className="text-sm text-emerald-50/90 mt-1">
@@ -181,7 +181,7 @@ export function MateriView({
         </section>
 
         {/* Filter Controls */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
+        <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl self-start">
               {(['Semua', 'Semester 1', 'Semester 2'] as const).map((sem) => (
@@ -189,9 +189,9 @@ export function MateriView({
                   key={sem}
                   type="button"
                   onClick={() => setSemesterFilter(sem)}
-                  className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                     semesterFilter === sem
-                      ? 'bg-white text-emerald-700 shadow-sm'
+                      ? 'bg-white text-emerald-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -207,7 +207,7 @@ export function MateriView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari judul atau topik materi..."
-                className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -218,9 +218,9 @@ export function MateriView({
                 key={subj}
                 type="button"
                 onClick={() => setMapelFilter(subj)}
-                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg border transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                   mapelFilter === subj
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -249,7 +249,7 @@ export function MateriView({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2, delay: Math.min(index * 0.02, 0.2) }}
-                  className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-sm transition-all"
+                  className="bg-white border border-slate-200/90 rounded-2xl p-5 flex flex-col justify-between shadow-2xs hover:border-emerald-400 hover:shadow-sm transition-all"
                 >
                   <div>
                     <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
@@ -280,7 +280,7 @@ export function MateriView({
                     <button
                       type="button"
                       onClick={() => setSelectedMateri(item)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-2xs hover:bg-emerald-700 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Baca Materi <ChevronRight className="w-4 h-4" />
                     </button>
@@ -378,7 +378,7 @@ export function MateriView({
 
       <BackToHomeBar onBack={onBack} maxWidthClass="max-w-7xl" />
 
-      <PortalFooter />
+      <PortalFooter hasFloatingBackBar />
     </div>
   );
 }

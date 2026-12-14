@@ -115,6 +115,7 @@ export default function App() {
       <EvaluasiView
         bankSoal={db.BankSoal}
         hasilUjian={db.HasilUjian}
+        dataSiswa={db.DataSiswa}
         settings={settings}
         connectionMode={connectionMode}
         isRefreshing={isRefreshing}
@@ -133,6 +134,7 @@ export default function App() {
       <GasingView
         soalGasing={db.SoalGasing}
         hasilGasing={db.HasilGasing}
+        dataSiswa={db.DataSiswa}
         settings={settings}
         connectionMode={connectionMode}
         isRefreshing={isRefreshing}

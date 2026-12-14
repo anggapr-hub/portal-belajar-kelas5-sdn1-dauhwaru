@@ -54,7 +54,7 @@ export function GuruRekapTab({
   onUpdateKoreksi,
   onPreviewDoc,
 }: GuruRekapTabProps) {
-  const [filterJenis, setFilterJenis] = useState<'SEMUA' | 'UH' | 'SAS' | 'SAT'>('SEMUA');
+  const [filterJenis, setFilterJenis] = useState<'SEMUA' | 'UH' | 'STS' | 'SAS' | 'SAT'>('SEMUA');
   const [filterMapel, setFilterMapel] = useState<string>('SEMUA');
   const [viewMode, setViewMode] = useState<'all' | 'per_student' | 'matrik'>('all');
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
@@ -189,7 +189,7 @@ export function GuruRekapTab({
   }, [filtered]);
 
   const statsByJenis = useMemo(() => {
-    return (['UH', 'SAS', 'SAT'] as const).map((jenis) => {
+    return (['UH', 'STS', 'SAS', 'SAT'] as const).map((jenis) => {
       const subset = hasilUjian.filter((r) => r.jenis_tes.toUpperCase() === jenis);
       const total = subset.length;
       const lulus = subset.filter((r) => r.status.toLowerCase() === 'lulus').length;
@@ -409,7 +409,7 @@ export function GuruRekapTab({
   return (
     <div className="space-y-6">
       {/* Per Jenis Tes Summary Table */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {statsByJenis.map((s) => (
           <div key={s.jenis} className="bg-white border border-slate-200 rounded-2xl p-4">
             <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
@@ -545,7 +545,7 @@ export function GuruRekapTab({
       <section className="no-print bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
-            {(['SEMUA', 'UH', 'SAS', 'SAT'] as const).map((j) => (
+            {(['SEMUA', 'UH', 'STS', 'SAS', 'SAT'] as const).map((j) => (
               <button
                 key={j}
                 type="button"

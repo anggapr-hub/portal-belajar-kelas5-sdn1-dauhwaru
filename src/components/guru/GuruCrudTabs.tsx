@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import { Edit3, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { AppSettings, BankSoalRow, KisiKisiRow, MateriRow } from '../../types/portal';
 import { DEFAULT_SUBJECTS } from '../../data/fallbackData';
 import {
@@ -10,6 +10,117 @@ import {
 } from '../../utils/docExport';
 import { downloadTextFile, toCsv } from '../../utils/helpers';
 import { TabDownloadToolbar } from './TabDownloadToolbar';
+
+function parseCsvLines(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  const clean = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    if (row.some((c) => c !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function parseImportedSoalText(
+  rawText: string,
+  existingCount: number
+): { rows: BankSoalRow[]; error?: string } {
+  const trimmed = rawText.trim();
+  if (!trimmed) return { rows: [], error: 'Silakan tempel data CSV/JSON atau unggah file.' };
+
+  const normalizeRow = (obj: Record<string, unknown>, idx: number): BankSoalRow | null => {
+    const pertanyaan = String(obj.pertanyaan || obj.soal || '').trim();
+    if (!pertanyaan) return null;
+    const idRaw = String(obj.id_soal || obj.id || '').trim();
+    return {
+      id_soal: idRaw || `SOAL-${String(existingCount + idx + 1).padStart(2, '0')}`,
+      jenis_tes: String(obj.jenis_tes || 'UH').trim().toUpperCase() || 'UH',
+      paket: String(obj.paket || 'Paket 1').trim(),
+      mapel: String(obj.mapel || 'Matematika').trim(),
+      tipe_soal: String(obj.tipe_soal || 'PG').trim().toUpperCase(),
+      pertanyaan,
+      opsi_a: String(obj.opsi_a || '').trim(),
+      opsi_b: String(obj.opsi_b || '').trim(),
+      opsi_c: String(obj.opsi_c || '').trim(),
+      opsi_d: String(obj.opsi_d || '').trim(),
+      kunci: String(obj.kunci || '').trim(),
+      bobot: Number(obj.bobot) > 0 ? Number(obj.bobot) : 10,
+      pembahasan: String(obj.pembahasan || '').trim(),
+      token: String(obj.token || '').trim(),
+    };
+  };
+
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = arr
+        .map((item, idx) =>
+          item && typeof item === 'object' ? normalizeRow(item as Record<string, unknown>, idx) : null
+        )
+        .filter((x): x is BankSoalRow => x !== null);
+      if (rows.length === 0) {
+        return { rows: [], error: 'JSON valid tetapi tidak ditemukan kolom pertanyaan yang terisi.' };
+      }
+      return { rows };
+    } catch {
+      return { rows: [], error: 'Format JSON tidak valid. Periksa tanda kurung dan koma.' };
+    }
+  }
+
+  const matrix = parseCsvLines(trimmed);
+  if (matrix.length < 2) {
+    return {
+      rows: [],
+      error: 'Format CSV minimal berisi 1 baris header dan 1 baris data soal.',
+    };
+  }
+  const headers = matrix[0].map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+  const rows: BankSoalRow[] = [];
+  for (let r = 1; r < matrix.length; r++) {
+    const obj: Record<string, unknown> = {};
+    headers.forEach((h, c) => {
+      if (h) obj[h] = matrix[r][c] ?? '';
+    });
+    const normalized = normalizeRow(obj, rows.length);
+    if (normalized) rows.push(normalized);
+  }
+  if (rows.length === 0) {
+    return { rows: [], error: 'Tidak ada baris soal dengan kolom pertanyaan yang terisi.' };
+  }
+  return { rows };
+}
 
 /* ========================= 1. BANK SOAL TAB ========================= */
 export function GuruBankSoalTab({
@@ -23,11 +134,33 @@ export function GuruBankSoalTab({
   onSaveList: (next: BankSoalRow[]) => Promise<boolean>;
   onPreviewDoc: (spec: DocReportSpec) => void;
 }) {
-  const [filterJenis, setFilterJenis] = useState<'SEMUA' | 'UH' | 'SAS' | 'SAT'>('SEMUA');
+  const [filterJenis, setFilterJenis] = useState<'SEMUA' | 'UH' | 'STS' | 'SAS' | 'SAT'>('SEMUA');
   const [filterMapel, setFilterMapel] = useState<string>('SEMUA');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<BankSoalRow | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+
+  const importPreview = useMemo(
+    () => (importText.trim() ? parseImportedSoalText(importText, bankSoal.length) : null),
+    [importText, bankSoal.length]
+  );
+
+  const handleImportSubmit = async () => {
+    if (!importPreview || importPreview.rows.length === 0) return;
+    setIsImporting(true);
+    const byId = new Map<string, BankSoalRow>();
+    bankSoal.forEach((b) => byId.set(b.id_soal, b));
+    importPreview.rows.forEach((b) => byId.set(b.id_soal, b));
+    const ok = await onSaveList(Array.from(byId.values()));
+    setIsImporting(false);
+    if (ok) {
+      setShowImport(false);
+      setImportText('');
+    }
+  };
 
   const mapelOptions = useMemo(() => {
     const s = new Set<string>(DEFAULT_SUBJECTS);
@@ -67,7 +200,7 @@ export function GuruBankSoalTab({
       <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
-            {(['SEMUA', 'UH', 'SAS', 'SAT'] as const).map((j) => (
+            {(['SEMUA', 'UH', 'STS', 'SAS', 'SAT'] as const).map((j) => (
               <button
                 key={j}
                 type="button"
@@ -155,6 +288,13 @@ export function GuruBankSoalTab({
               )
             }
           />
+          <button
+            type="button"
+            onClick={() => setShowImport(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+          >
+            <Upload className="w-4 h-4 text-sky-600" /> Impor Soal (CSV/JSON)
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -284,6 +424,7 @@ export function GuruBankSoalTab({
                   className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200"
                 >
                   <option value="UH">UH</option>
+                  <option value="STS">STS</option>
                   <option value="SAS">SAS</option>
                   <option value="SAT">SAT</option>
                 </select>
@@ -458,6 +599,114 @@ export function GuruBankSoalTab({
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {showImport && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-lg font-bold text-slate-900">Impor Soal Massal (CSV / JSON)</h4>
+                <p className="text-xs text-slate-500">
+                  Unggah file `.csv` / `.json` atau tempel daftar soal untuk ditambahkan ke BankSoal.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImport(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-sky-600" />
+                Pilih File (.csv / .json)
+                <input
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => setImportText(String(reader.result || ''));
+                    reader.readAsText(f, 'utf-8');
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setImportText(
+                    [
+                      'id_soal,jenis_tes,paket,mapel,tipe_soal,pertanyaan,opsi_a,opsi_b,opsi_c,opsi_d,kunci,bobot,pembahasan,token',
+                      'SOAL-STS-01,STS,Paket 1,Matematika,PG,"Hasil dari 3/4 + 1/2 adalah...",5/4,4/6,1/2,3/6,A,10,"Samakan penyebut menjadi 4",',
+                      'SOAL-STS-02,STS,Paket 1,IPAS,PG,"Organ utama pernapasan manusia adalah...",Jantung,Paru-paru,Lambung,Ginjal,B,10,"Paru-paru tempat pertukaran O2 dan CO2",',
+                    ].join('\n')
+                  )
+                }
+                className="px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 text-xs font-bold cursor-pointer"
+              >
+                Isi Contoh CSV
+              </button>
+            </div>
+
+            <textarea
+              rows={7}
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder="Tempel isi file CSV (dengan header id_soal,jenis_tes,paket,mapel,tipe_soal,pertanyaan,opsi_a,...,kunci,bobot) atau array JSON di sini..."
+              className="w-full px-3.5 py-2.5 text-xs font-mono-tabular rounded-xl border border-slate-200 focus:border-sky-500 focus:outline-none"
+            />
+
+            {importPreview?.error && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                {importPreview.error}
+              </div>
+            )}
+
+            {importPreview && !importPreview.error && importPreview.rows.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                <div className="text-xs font-bold text-emerald-900">
+                  Siap diimpor: {importPreview.rows.length} butir soal
+                </div>
+                <ul className="text-xs text-emerald-800 space-y-1">
+                  {importPreview.rows.slice(0, 4).map((r) => (
+                    <li key={r.id_soal} className="truncate">
+                      <span className="font-mono-tabular font-bold">{r.id_soal}</span> ({r.jenis_tes} · {r.mapel}): {r.pertanyaan}
+                    </li>
+                  ))}
+                  {importPreview.rows.length > 4 && (
+                    <li className="text-emerald-700 font-medium">
+                      +{importPreview.rows.length - 4} soal lainnya...
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowImport(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isImporting || !importPreview || importPreview.rows.length === 0}
+                onClick={handleImportSubmit}
+                className="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 cursor-pointer disabled:opacity-50"
+              >
+                {isImporting ? 'Mengimpor...' : 'Impor & Simpan ke BankSoal'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

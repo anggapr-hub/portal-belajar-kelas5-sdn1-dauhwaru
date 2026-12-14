@@ -4,13 +4,22 @@ export const DEFAULT_SUBJECTS = [
   'Matematika',
   'Bahasa Indonesia',
   'IPAS',
+  'Pendidikan Pancasila',
   'PKN',
   'Seni Rupa',
+  'Bahasa Bali',
   'KKA Kls.5',
   'KKA Kls.6',
 ];
 
 export const FALLBACK_PORTAL_DATA: PortalDatabase = {
+  DataSiswa: [
+    { no_absen: '1', nama_siswa: 'Anak Agung Ngurah Bagus', jenis_kelamin: 'L', nisn: '' },
+    { no_absen: '2', nama_siswa: 'I Made Adi Pratama', jenis_kelamin: 'L', nisn: '' },
+    { no_absen: '3', nama_siswa: 'Ni Luh Putu Sari Dewi', jenis_kelamin: 'P', nisn: '' },
+    { no_absen: '4', nama_siswa: 'Ni Putu Ayu Lestari', jenis_kelamin: 'P', nisn: '' },
+    { no_absen: '5', nama_siswa: 'I Komang Bayu Saputra', jenis_kelamin: 'L', nisn: '' },
+  ],
   Materi: [
     {
       id_materi: 'MAT-01',

@@ -9,13 +9,14 @@ import {
   PenTool,
   RotateCcw,
   Save,
+  Type,
   Undo2,
   X,
 } from 'lucide-react';
 import { GasingAnnotationArtifact, GasingStroke, HasilGasingRow, SoalGasingRow } from '../../types/portal';
 import { formatTanggalIndo, formatTimestampIndo, resolveDriveImageUrl } from '../../utils/helpers';
 
-type DrawTool = 'pen' | 'eraser';
+type DrawTool = 'pen' | 'eraser' | 'text';
 type ThicknessId = 'tipis' | 'sedang' | 'tebal';
 
 interface Point {
@@ -49,6 +50,8 @@ const THICKNESS_OPTIONS: { id: ThicknessId; label: string; penSize: number; eras
   { id: 'sedang', label: 'Sedang', penSize: 8, eraserSize: 30, dotSize: 'w-3 h-3' },
   { id: 'tebal', label: 'Tebal', penSize: 15, eraserSize: 48, dotSize: 'w-4 h-4' },
 ];
+
+const TEXT_STAMPS = ['✓ Benar', '✗ Perbaiki', 'Bagus!', 'Cek Hitungan'] as const;
 
 function extractDriveFileId(rawUrl: string): string | null {
   const s = String(rawUrl || '').trim();
@@ -114,6 +117,26 @@ function renderStrokesToContext(ctx: CanvasRenderingContext2D, strokes: GasingSt
   for (const stroke of strokes) {
     if (stroke.points.length === 0) continue;
     ctx.save();
+
+    if (stroke.tool === 'text') {
+      const p = stroke.points[0];
+      const label = (stroke.text || '').trim();
+      if (label) {
+        const fontSize = Math.max(20, Math.round(stroke.size * 3.4));
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.font = `700 ${fontSize}px Roboto, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.24));
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeText(label, p.x, p.y);
+        ctx.fillStyle = stroke.color;
+        ctx.fillText(label, p.x, p.y);
+      }
+      ctx.restore();
+      continue;
+    }
+
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = stroke.size;
@@ -167,6 +190,7 @@ export function GasingAnnotationModal({
   const [tool, setTool] = useState<DrawTool>('pen');
   const [penColor, setPenColor] = useState<string>(PEN_COLORS[0].hex);
   const [thickness, setThickness] = useState<ThicknessId>('sedang');
+  const [annotationText, setAnnotationText] = useState<string>('✓ Benar');
   const [strokes, setStrokes] = useState<GasingStroke[]>(initialStrokes);
 
   const [skorVal, setSkorVal] = useState<string>(initialSkor);
@@ -222,10 +246,31 @@ export function GasingAnnotationModal({
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
 
     const opt = THICKNESS_OPTIONS.find((t) => t.id === thickness) || THICKNESS_OPTIONS[1];
     const point = getScaledPoint(e);
+
+    if (tool === 'text') {
+      const label = annotationText.trim();
+      if (!label) {
+        setStatusFeedback({
+          tone: 'amber',
+          text: 'Ketik teks catatan terlebih dahulu sebelum mengetuk papan foto.',
+        });
+        return;
+      }
+      const textStroke: GasingStroke = {
+        tool: 'text',
+        color: penColor,
+        size: opt.penSize,
+        points: [point],
+        text: label,
+      };
+      setStrokes((prev) => [...prev, textStroke]);
+      return;
+    }
+
+    e.currentTarget.setPointerCapture(e.pointerId);
     const stroke: GasingStroke = {
       tool,
       color: penColor,
@@ -421,7 +466,7 @@ export function GasingAnnotationModal({
       ...row,
       skor: clampedScore,
       catatan_guru: noteVal.trim(),
-      status: 'Sudah Dinilai',
+      status: 'Sudah Dikoreksi',
       annotated_composite_url: compositeDataUrl || undefined,
       annotated_overlay_url: overlayDataUrl || undefined,
     };
@@ -503,7 +548,7 @@ export function GasingAnnotationModal({
         {/* Annotation Toolbar */}
         <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Pen / Eraser */}
+            {/* Pen / Text / Eraser */}
             <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
               <button
                 type="button"
@@ -515,6 +560,17 @@ export function GasingAnnotationModal({
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" /> Pena/Kuas
+              </button>
+              <button
+                type="button"
+                onClick={() => setTool('text')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  tool === 'text'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                <Type className="w-3.5 h-3.5" /> Teks
               </button>
               <button
                 type="button"
@@ -535,13 +591,13 @@ export function GasingAnnotationModal({
                 Warna:
               </span>
               {PEN_COLORS.map((c) => {
-                const active = tool === 'pen' && penColor === c.hex;
+                const active = (tool === 'pen' || tool === 'text') && penColor === c.hex;
                 return (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => {
-                      setTool('pen');
+                      if (tool === 'eraser') setTool('pen');
                       setPenColor(c.hex);
                     }}
                     title={`Warna ${c.label}`}
@@ -609,6 +665,40 @@ export function GasingAnnotationModal({
           </div>
         </div>
 
+        {/* Optional Text Stamp Controls when tool === 'text' */}
+        {tool === 'text' && (
+          <div className="px-4 sm:px-6 py-2.5 border-b border-sky-200 bg-sky-50/70 flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-bold text-sky-900">Teks Tempel:</span>
+            <input
+              type="text"
+              value={annotationText}
+              onChange={(e) => setAnnotationText(e.target.value)}
+              placeholder="Ketik catatan singkat lalu ketuk foto..."
+              maxLength={48}
+              className="px-3 py-1.5 text-xs rounded-lg border border-sky-300 bg-white text-slate-900 min-w-[200px] focus:border-sky-600 focus:outline-none"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TEXT_STAMPS.map((stamp) => (
+                <button
+                  key={stamp}
+                  type="button"
+                  onClick={() => setAnnotationText(stamp)}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                    annotationText === stamp
+                      ? 'border-sky-600 bg-sky-600 text-white'
+                      : 'border-sky-200 bg-white text-sky-800 hover:bg-sky-100'
+                  }`}
+                >
+                  {stamp}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-sky-800 ml-auto">
+              Ketuk area foto di bawah untuk menempelkan teks
+            </span>
+          </div>
+        )}
+
         {/* Main Split Area: Canvas Board + Grading Panel */}
         <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] bg-slate-100">
           {/* Interactive Annotation Canvas */}
@@ -646,7 +736,7 @@ export function GasingAnnotationModal({
                 onPointerUp={finishStroke}
                 onPointerCancel={finishStroke}
                 className={`absolute inset-0 w-full h-full touch-none ${
-                  tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'
+                  tool === 'eraser' ? 'cursor-cell' : tool === 'text' ? 'cursor-text' : 'cursor-crosshair'
                 }`}
               />
 
