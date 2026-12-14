@@ -189,13 +189,23 @@ function getOrCreateRootDriveFolder() {
   return DriveApp.createFolder(ROOT_DRIVE_FOLDER_NAME);
 }
 
-function getOrCreateAdminDriveFolder() {
+function getOrCreateAdminDriveFolder(kategori) {
   var rootFolder = getOrCreateRootDriveFolder();
   var subFolders = rootFolder.getFoldersByName(ADMIN_SUBFOLDER_NAME);
-  if (subFolders.hasNext()) {
-    return subFolders.next();
+  var adminFolder = subFolders.hasNext()
+    ? subFolders.next()
+    : rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
+
+  var rawCat = String(kategori || '').trim();
+  if (!rawCat) {
+    return adminFolder;
   }
-  return rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
+  var cleanCat = rawCat.replace(/\s*\/\s*/g, ' - ');
+  var catFolders = adminFolder.getFoldersByName(cleanCat);
+  if (catFolders.hasNext()) {
+    return catFolders.next();
+  }
+  return adminFolder.createFolder(cleanCat);
 }
 
 function getOrCreateGasingCorrectedFolder() {
@@ -541,7 +551,8 @@ function doPost(e) {
         return jsonResponse({ status: 'error', message: 'Data file tidak ditemukan.' });
       }
 
-      var adminFolder = getOrCreateAdminDriveFolder();
+      var docKategori = String(body.kategori || 'Lainnya').trim();
+      var adminFolder = getOrCreateAdminDriveFolder(docKategori);
       var rawFileName = String(body.file_name || 'Dokumen_Administrasi').trim();
       var adminMime = String(body.mime_type || 'application/octet-stream');
       var adminBlob = Utilities.newBlob(
@@ -560,7 +571,6 @@ function doPost(e) {
       var docId = String(body.id || 'ADM-' + Date.now()).trim();
       var docTanggal = String(body.tanggal || new Date().toISOString());
       var docJudul = String(body.judul_dokumen || body.judul || rawFileName).trim();
-      var docKategori = String(body.kategori || 'Lainnya').trim();
       var docCatatan = String(body.catatan || '').trim();
 
       var existingAdminRows = adminSheet.getDataRange().getValues();
