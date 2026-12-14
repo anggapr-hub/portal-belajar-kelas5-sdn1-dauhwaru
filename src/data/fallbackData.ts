@@ -190,4 +190,5 @@ export const FALLBACK_PORTAL_DATA: PortalDatabase = {
     },
   ],
   HasilGasing: [],
+  AdministrasiGuru: [],
 };

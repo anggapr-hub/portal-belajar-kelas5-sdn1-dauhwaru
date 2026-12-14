@@ -1,22 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Edit3,
   ExternalLink,
   FileText,
+  FileUp,
   FolderLock,
   KeyRound,
+  Link2,
+  Loader2,
   Lock,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import { GuruAdminDocItem } from '../../types/portal';
+import { ConnectionMode, GuruAdminDocItem } from '../../types/portal';
 import {
   getAdminDocsPin,
   loadGuruAdminDocs,
+  postGasAction,
   sanitizeDriveDocUrl,
   saveAdminDocsPin,
   saveGuruAdminDocs,
@@ -33,17 +39,57 @@ const KATEGORI_OPTIONS = [
   'Lainnya',
 ] as const;
 
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+const ACCEPTED_FILE_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png';
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function stripFileExtension(filename: string): string {
+  return filename.replace(/\.[^/.]+$/, '').trim();
+}
+
+function readFileAsBase64(file: File, onProgress?: (pct: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        const pct = Math.min(45, Math.max(10, Math.round((ev.loaded / ev.total) * 45)));
+        onProgress(pct);
+      }
+    };
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file dari perangkat.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 interface GuruAdministrasiTabProps {
+  adminDocs?: GuruAdminDocItem[];
+  connectionMode?: ConnectionMode;
   isPinVerified: boolean;
   onVerifyPin: (pin: string) => boolean;
   onLockAdminTab: () => void;
+  onUpdateAdminDocs?: (next: GuruAdminDocItem[]) => void;
+  onRefreshData?: () => Promise<void> | void;
   onNotify?: (msg: string) => void;
 }
 
 export function GuruAdministrasiTab({
+  adminDocs,
+  connectionMode = 'live',
   isPinVerified,
   onVerifyPin,
   onLockAdminTab,
+  onUpdateAdminDocs,
+  onRefreshData,
   onNotify,
 }: GuruAdministrasiTabProps) {
   const [pinInput, setPinInput] = useState('');
@@ -56,31 +102,47 @@ export function GuruAdministrasiTab({
   // Form add / edit state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [sourceMode, setSourceMode] = useState<'upload' | 'link'>('upload');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [judulDraft, setJudulDraft] = useState('');
   const [kategoriDraft, setKategoriDraft] = useState<string>(KATEGORI_OPTIONS[0]);
   const [urlDraft, setUrlDraft] = useState('');
   const [catatanDraft, setCatatanDraft] = useState('');
   const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStageText, setUploadStageText] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isSyncingSheet, setIsSyncingSheet] = useState(false);
 
-  // Change Administrasi PIN modal state
-  const [showChangePinModal, setShowChangePinModal] = useState(false);
-  const [oldPinDraft, setOldPinDraft] = useState('');
-  const [newPinDraft, setNewPinDraft] = useState('');
-  const [confirmNewPinDraft, setConfirmNewPinDraft] = useState('');
-  const [changePinError, setChangePinError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Only load administrative documents when PIN is verified
   useEffect(() => {
     if (isPinVerified) {
-      setDocs(loadGuruAdminDocs());
+      const initial =
+        Array.isArray(adminDocs) && adminDocs.length > 0 ? adminDocs : loadGuruAdminDocs();
+      setDocs(initial);
     } else {
       setDocs([]);
       setIsFormOpen(false);
       setEditingId(null);
+      setSelectedFile(null);
       setConfirmDeleteId(null);
     }
-  }, [isPinVerified]);
+  }, [adminDocs, isPinVerified]);
+
+  const commitDocsList = (nextDocs: GuruAdminDocItem[]) => {
+    setDocs(nextDocs);
+    saveGuruAdminDocs(nextDocs);
+    onUpdateAdminDocs?.(nextDocs);
+    try {
+      localStorage.setItem('sdn1_dauhwaru_admin_docs_synced_v1', 'true');
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const filteredDocs = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -114,6 +176,13 @@ export function GuruAdministrasiTab({
     }
   };
 
+  // Change Administrasi PIN modal state
+  const [showChangePinModal, setShowChangePinModal] = useState(false);
+  const [oldPinDraft, setOldPinDraft] = useState('');
+  const [newPinDraft, setNewPinDraft] = useState('');
+  const [confirmNewPinDraft, setConfirmNewPinDraft] = useState('');
+  const [changePinError, setChangePinError] = useState('');
+
   const handleSaveNewAdminPin = (e: React.FormEvent) => {
     e.preventDefault();
     setChangePinError('');
@@ -141,96 +210,266 @@ export function GuruAdministrasiTab({
   const resetForm = () => {
     setIsFormOpen(false);
     setEditingId(null);
+    setSourceMode('upload');
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setJudulDraft('');
     setKategoriDraft(KATEGORI_OPTIONS[0]);
     setUrlDraft('');
     setCatatanDraft('');
     setFormError('');
+    setIsSubmitting(false);
+    setUploadProgress(0);
+    setUploadStageText('');
   };
 
   const openAddForm = () => {
     setEditingId(null);
+    setSourceMode('upload');
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setJudulDraft('');
     setKategoriDraft(KATEGORI_OPTIONS[0]);
     setUrlDraft('');
     setCatatanDraft('');
     setFormError('');
+    setUploadProgress(0);
+    setUploadStageText('');
     setIsFormOpen(true);
   };
 
   const openEditForm = (item: GuruAdminDocItem) => {
     setEditingId(item.id);
+    setSourceMode('link');
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setJudulDraft(item.judul);
     setKategoriDraft(item.kategori || KATEGORI_OPTIONS[0]);
     setUrlDraft(item.url_drive);
     setCatatanDraft(item.catatan);
     setFormError('');
+    setUploadProgress(0);
+    setUploadStageText('');
     setIsFormOpen(true);
   };
 
-  const handleSaveDoc = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormError('');
-
-    const cleanJudul = judulDraft.trim();
-    if (!cleanJudul) {
-      setFormError('Judul atau nama dokumen wajib diisi.');
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setSelectedFile(null);
       return;
     }
 
-    const safeUrl = sanitizeDriveDocUrl(urlDraft);
-    if (!safeUrl) {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setFormError(
-        'Masukkan tautan file Google Drive yang valid (diawali https://...).'
+        `Ukuran file (${formatFileSize(file.size)}) melebihi batas maksimal 15 MB. Untuk file berukuran besar, pilih opsi "Tempel Tautan Google Drive".`
       );
       return;
+    }
+
+    setSelectedFile(file);
+    if (!judulDraft.trim()) {
+      setJudulDraft(stripFileExtension(file.name));
+    }
+  };
+
+  const handleSaveDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setFormError('');
+
+    const derivedJudul =
+      judulDraft.trim() || (selectedFile ? stripFileExtension(selectedFile.name) : '');
+    if (!derivedJudul) {
+      setFormError('Nama / Judul Dokumen wajib diisi.');
+      return;
+    }
+    if (!judulDraft.trim()) {
+      setJudulDraft(derivedJudul);
     }
 
     const nowIso = new Date().toISOString();
-    let nextDocs: GuruAdminDocItem[];
+    const docId = editingId || `ADM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-    if (editingId) {
-      nextDocs = docs.map((d) =>
-        d.id === editingId
-          ? {
-              ...d,
-              judul: cleanJudul,
-              kategori: kategoriDraft,
-              url_drive: safeUrl,
-              catatan: catatanDraft.trim(),
-              updated_at: nowIso,
-            }
-          : d
-      );
-    } else {
-      const newDoc: GuruAdminDocItem = {
-        id: `adm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        judul: cleanJudul,
-        kategori: kategoriDraft,
-        url_drive: safeUrl,
-        catatan: catatanDraft.trim(),
-        updated_at: nowIso,
-      };
-      nextDocs = [newDoc, ...docs];
+    if (sourceMode === 'upload') {
+      if (!selectedFile) {
+        setFormError('Pilih file dokumen dari perangkat terlebih dahulu (maks. 15 MB).');
+        return;
+      }
+
+      if (connectionMode !== 'live') {
+        setFormError(
+          'Unggah langsung memerlukan koneksi aktif ke Google Apps Script. Hubungkan server atau gunakan opsi "Tempel Tautan Google Drive".'
+        );
+        return;
+      }
+
+      setIsSubmitting(true);
+      setUploadProgress(12);
+      setUploadStageText('Membaca file dari perangkat...');
+
+      try {
+        const base64 = await readFileAsBase64(selectedFile, (pct) => {
+          setUploadProgress(pct);
+        });
+
+        setUploadProgress(65);
+        setUploadStageText(
+          'Mengunggah ke Google Drive (WEB SD 1 DAUHWARU / Administrasi_Guru) & mencatat ke Spreadsheet...'
+        );
+
+        const res = await postGasAction<{
+          url_drive?: string;
+          id?: string;
+          tanggal?: string;
+        }>(
+          'uploadAdminDoc',
+          {
+            id: docId,
+            tanggal: nowIso,
+            judul_dokumen: derivedJudul,
+            judul: derivedJudul,
+            kategori: kategoriDraft,
+            catatan: catatanDraft.trim(),
+            file_name: selectedFile.name,
+            mime_type: selectedFile.type || 'application/octet-stream',
+            file_base64: base64,
+          },
+          true
+        );
+
+        if (!res.ok) {
+          setIsSubmitting(false);
+          setUploadProgress(0);
+          setUploadStageText('');
+          setFormError(
+            res.message ||
+              'Gagal mengunggah dokumen ke Google Drive. Pastikan Code.gs sudah memuat fungsi uploadAdminDoc.'
+          );
+          return;
+        }
+
+        const returnedUrl = res.data?.url_drive ? String(res.data.url_drive).trim() : '';
+        if (!returnedUrl) {
+          setIsSubmitting(false);
+          setUploadProgress(0);
+          setUploadStageText('');
+          setFormError(
+            'Server belum mengembalikan URL Google Drive. Pastikan Code.gs sudah diperbarui dengan action uploadAdminDoc.'
+          );
+          return;
+        }
+
+        setUploadProgress(100);
+        setUploadStageText('Selesai! Dokumen tersimpan di Google Drive & Administrasi_Guru.');
+
+        const savedDoc: GuruAdminDocItem = {
+          id: res.data?.id ? String(res.data.id) : docId,
+          judul: derivedJudul,
+          kategori: kategoriDraft,
+          url_drive: returnedUrl,
+          catatan: catatanDraft.trim(),
+          updated_at: res.data?.tanggal ? String(res.data.tanggal) : nowIso,
+        };
+
+        const nextDocs = editingId
+          ? docs.map((d) => (d.id === editingId ? savedDoc : d))
+          : [savedDoc, ...docs];
+
+        commitDocsList(nextDocs);
+        onNotify?.(
+          'File berhasil diunggah ke folder WEB SD 1 DAUHWARU / Administrasi_Guru dan disinkronkan ke Spreadsheet.'
+        );
+        resetForm();
+      } catch (err) {
+        setIsSubmitting(false);
+        setUploadProgress(0);
+        setUploadStageText('');
+        setFormError(
+          err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses unggahan file.'
+        );
+      }
+      return;
     }
 
-    setDocs(nextDocs);
-    saveGuruAdminDocs(nextDocs);
-    onNotify?.(
-      editingId
-        ? 'Perubahan dokumen Administrasi Guru berhasil disimpan.'
-        : 'Dokumen Administrasi Guru berhasil ditambahkan.'
-    );
+    // Mode: Tempel Tautan Google Drive
+    const safeUrl = sanitizeDriveDocUrl(urlDraft);
+    if (!safeUrl) {
+      setFormError('Masukkan tautan file atau folder Google Drive yang valid (diawali https://...).');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const nextItem: GuruAdminDocItem = {
+      id: docId,
+      judul: derivedJudul,
+      kategori: kategoriDraft,
+      url_drive: safeUrl,
+      catatan: catatanDraft.trim(),
+      updated_at: nowIso,
+    };
+
+    const nextDocs = editingId
+      ? docs.map((d) => (d.id === editingId ? nextItem : d))
+      : [nextItem, ...docs];
+
+    commitDocsList(nextDocs);
+
+    if (connectionMode === 'live') {
+      const res = await postGasAction(
+        'saveAdminDoc',
+        {
+          id: nextItem.id,
+          tanggal: nextItem.updated_at,
+          judul_dokumen: nextItem.judul,
+          kategori: nextItem.kategori,
+          url_drive: nextItem.url_drive,
+          catatan: nextItem.catatan,
+        },
+        true
+      );
+      onNotify?.(
+        res.ok
+          ? editingId
+            ? 'Perubahan dokumen tersimpan di Google Spreadsheet (Administrasi_Guru).'
+            : 'Tautan dokumen tersimpan ke Google Spreadsheet (Administrasi_Guru).'
+          : 'Tautan tersimpan di browser; perbarui Code.gs agar ikut tersinkron ke sheet Administrasi_Guru.'
+      );
+    } else {
+      onNotify?.(
+        editingId
+          ? 'Perubahan dokumen Administrasi Guru berhasil disimpan.'
+          : 'Dokumen Administrasi Guru berhasil ditambahkan.'
+      );
+    }
+
+    setIsSubmitting(false);
     resetForm();
   };
 
-  const handleDeleteDoc = (id: string) => {
+  const handleDeleteDoc = async (id: string) => {
+    setDeletingId(id);
     const nextDocs = docs.filter((d) => d.id !== id);
-    setDocs(nextDocs);
-    saveGuruAdminDocs(nextDocs);
+    commitDocsList(nextDocs);
     setConfirmDeleteId(null);
     if (editingId === id) resetForm();
+
+    if (connectionMode === 'live') {
+      await postGasAction('deleteAdminDoc', { id }, true);
+    }
+    setDeletingId(null);
     onNotify?.('Dokumen administrasi telah dihapus dari daftar.');
+  };
+
+  const handleManualSync = async () => {
+    if (!onRefreshData) return;
+    setIsSyncingSheet(true);
+    await onRefreshData();
+    setIsSyncingSheet(false);
+    onNotify?.('Daftar Administrasi Guru disegarkan dari Google Spreadsheet.');
   };
 
   // PIN-Restricted Gate: Never render documents or management controls until PIN is verified
@@ -300,11 +539,23 @@ export function GuruAdministrasiTab({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600">
-            Kelola tautan file atau folder Google Drive untuk Modul Ajar, ATP, Prota/Promes, Jurnal, maupun Daftar Hadir. Tersimpan otomatis di browser.
+            Unggah berkas langsung ke folder Drive{' '}
+            <strong className="text-slate-800">WEB SD 1 DAUHWARU / Administrasi_Guru</strong> atau tempel tautan Google Drive. Tersinkron di sheet <strong className="text-slate-800">Administrasi_Guru</strong> untuk diakses dari perangkat mana pun.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
+          {onRefreshData && (
+            <button
+              type="button"
+              onClick={handleManualSync}
+              disabled={isSyncingSheet}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+              Sinkron Sheet
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -347,13 +598,120 @@ export function GuruAdministrasiTab({
             </h3>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={resetForm}
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer disabled:opacity-40"
               aria-label="Tutup form dokumen"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Pilihan Sumber Dokumen */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-slate-700">
+              Sumber Dokumen
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setSourceMode('upload');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  sourceMode === 'upload'
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileUp className="w-4 h-4 shrink-0" />
+                Unggah File dari Perangkat
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setSourceMode('link');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  sourceMode === 'link'
+                    ? 'bg-white text-sky-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Link2 className="w-4 h-4 shrink-0" />
+                Tempel Tautan Google Drive
+              </button>
+            </div>
+          </div>
+
+          {sourceMode === 'upload' ? (
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700">
+                Pilih File Dokumen (Maks. 15 MB) <span className="text-red-600">*</span>
+              </label>
+              <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 transition-colors cursor-pointer">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white shrink-0">
+                    <Upload className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    {selectedFile ? (
+                      <>
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {selectedFile.name}
+                        </div>
+                        <div className="text-xs text-emerald-700 tabular-nums">
+                          {formatFileSize(selectedFile.size)} · Siap diunggah ke WEB SD 1 DAUHWARU / Administrasi_Guru
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-sm font-bold text-slate-800">
+                          Klik untuk memilih file dari HP atau laptop
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          PDF, Word, Excel, PowerPoint, atau Gambar (JPG/PNG) · Maks. 15 MB
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <span className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-white border border-emerald-200 text-xs font-bold text-emerald-800 shrink-0 whitespace-nowrap">
+                  {selectedFile ? 'Ganti File' : 'Pilih File'}
+                </span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_FILE_TYPES}
+                  disabled={isSubmitting}
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+              </label>
+              <p className="text-[11px] text-slate-500">
+                File berukuran di atas 15 MB? Gunakan opsi <strong className="text-slate-700">Tempel Tautan Google Drive</strong> di atas.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Tautan File atau Folder Google Drive <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="url"
+                required
+                disabled={isSubmitting}
+                value={urlDraft}
+                onChange={(e) => setUrlDraft(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -362,10 +720,11 @@ export function GuruAdministrasiTab({
               </label>
               <input
                 type="text"
-                required
+                required={sourceMode === 'link' || !selectedFile}
+                disabled={isSubmitting}
                 value={judulDraft}
                 onChange={(e) => setJudulDraft(e.target.value)}
-                placeholder="Contoh: Modul Ajar IPAS Bab 3 Kelas 5"
+                placeholder="Otomatis terisi nama file jika dikosongkan"
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
               />
             </div>
@@ -375,6 +734,7 @@ export function GuruAdministrasiTab({
                 Kategori / Jenis Administrasi <span className="text-red-600">*</span>
               </label>
               <select
+                disabled={isSubmitting}
                 value={kategoriDraft}
                 onChange={(e) => setKategoriDraft(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none"
@@ -390,30 +750,35 @@ export function GuruAdministrasiTab({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Tautan File atau Folder Google Drive <span className="text-red-600">*</span>
-            </label>
-            <input
-              type="url"
-              required
-              value={urlDraft}
-              onChange={(e) => setUrlDraft(e.target.value)}
-              placeholder="https://drive.google.com/drive/folders/... atau https://drive.google.com/file/d/..."
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
               Catatan Singkat (Opsional)
             </label>
             <input
               type="text"
+              disabled={isSubmitting}
               value={catatanDraft}
               onChange={(e) => setCatatanDraft(e.target.value)}
               placeholder="Contoh: Semester Ganjil · Revisi Terbaru"
               className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none"
             />
           </div>
+
+          {isSubmitting && sourceMode === 'upload' && (
+            <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-sky-900">
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="w-4 h-4 animate-spin text-sky-700 shrink-0" />
+                  <span>{uploadStageText || 'Mengunggah dokumen...'}</span>
+                </span>
+                <span className="tabular-nums">{uploadProgress}%</span>
+              </div>
+              <div className="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-sky-600 transition-all duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
 
           {formError && (
             <p className="text-xs font-medium text-red-600">{formError}</p>
@@ -422,16 +787,29 @@ export function GuruAdministrasiTab({
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={resetForm}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
             >
-              {editingId ? 'Simpan Perubahan' : 'Simpan Dokumen'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  {sourceMode === 'upload' ? 'Mengunggah ke Drive...' : 'Menyimpan...'}
+                </>
+              ) : editingId ? (
+                'Simpan Perubahan'
+              ) : sourceMode === 'upload' ? (
+                'Unggah ke Drive & Simpan'
+              ) : (
+                'Simpan Dokumen'
+              )}
             </button>
           </div>
         </form>
@@ -482,7 +860,7 @@ export function GuruAdministrasiTab({
             Belum Ada Dokumen Administrasi Tersimpan
           </h3>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Tambahkan tautan berkas Google Drive seperti Modul Ajar, ATP, Prota/Promes, Jurnal Pembelajaran, atau Daftar Hadir agar mudah diakses kapan saja.
+            Unggah berkas langsung ke folder Google Drive <strong className="text-slate-700">WEB SD 1 DAUHWARU</strong> atau tempel tautan berkas seperti Modul Ajar, ATP, Prota/Promes, Jurnal, dan Daftar Hadir agar dapat dibuka dari perangkat mana saja.
           </p>
           {!isFormOpen && (
             <div className="pt-1">
@@ -574,10 +952,11 @@ export function GuruAdministrasiTab({
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={deletingId === doc.id}
                           onClick={() => handleDeleteDoc(doc.id)}
-                          className="px-2.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer"
+                          className="px-2.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer disabled:opacity-60"
                         >
-                          Yakin Hapus
+                          {deletingId === doc.id ? 'Menghapus...' : 'Yakin Hapus'}
                         </button>
                         <button
                           type="button"

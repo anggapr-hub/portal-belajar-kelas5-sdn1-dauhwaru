@@ -791,9 +791,15 @@ export function GuruPanelView({
 
         {activeMode === 'administrasi' ? (
           <GuruAdministrasiTab
+            adminDocs={db.AdministrasiGuru}
+            connectionMode={connectionMode}
             isPinVerified={adminUnlocked}
             onVerifyPin={handleVerifyAdminPin}
             onLockAdminTab={handleLockAdminTab}
+            onUpdateAdminDocs={(nextDocs) =>
+              onUpdateDb((prev) => ({ ...prev, AdministrasiGuru: nextDocs }))
+            }
+            onRefreshData={onRefresh}
             onNotify={flashToast}
           />
         ) : (

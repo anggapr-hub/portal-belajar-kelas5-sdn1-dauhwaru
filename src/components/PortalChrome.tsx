@@ -195,8 +195,10 @@ export function BackToHomeBar({
 
 export function PortalFooter({
   hasFloatingBackBar = false,
+  footerText = 'Copyright © I G N Pt. Angga Pr.',
 }: {
   hasFloatingBackBar?: boolean;
+  footerText?: string;
 }) {
   return (
     <footer
@@ -204,7 +206,7 @@ export function PortalFooter({
         hasFloatingBackBar ? 'pt-3.5 pb-16 sm:py-4 sm:px-64' : 'py-3.5'
       }`}
     >
-      <p className="truncate">Copyright © I G N Pt. Angga Pr.</p>
+      <p className="truncate">{footerText}</p>
     </footer>
   );
 }

@@ -64,9 +64,12 @@ var SHEET_SCHEMAS = {
     'status',
   ],
   Data_Siswa: ['nis_absen', 'nama_siswa', 'jenis_kelamin'],
+  Administrasi_Guru: ['ID', 'Tanggal', 'Judul_Dokumen', 'Kategori', 'URL_Drive', 'Catatan'],
 };
 
 var GASING_FOLDER_NAME = 'Hasil GASING Kelas 5';
+var ROOT_DRIVE_FOLDER_NAME = 'WEB SD 1 DAUHWARU';
+var ADMIN_SUBFOLDER_NAME = 'Administrasi_Guru';
 
 function getOrCreateSheet(ss, sheetName) {
   var sheet = ss.getSheetByName(sheetName);
@@ -158,6 +161,7 @@ function doGet(e) {
       Pengaturan: readSheetObjects(ss, 'Pengaturan'),
       SoalGasing: readSheetObjects(ss, 'SoalGasing'),
       HasilGasing: readSheetObjects(ss, 'HasilGasing'),
+      Administrasi_Guru: readSheetObjects(ss, 'Administrasi_Guru'),
     };
     return jsonResponse({ status: 'ok', data: data });
   } catch (err) {
@@ -172,6 +176,23 @@ function getOrCreateGasingFolder() {
   }
   var folder = DriveApp.createFolder(GASING_FOLDER_NAME);
   return folder;
+}
+
+function getOrCreateRootDriveFolder() {
+  var folders = DriveApp.getFoldersByName(ROOT_DRIVE_FOLDER_NAME);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return DriveApp.createFolder(ROOT_DRIVE_FOLDER_NAME);
+}
+
+function getOrCreateAdminDriveFolder() {
+  var rootFolder = getOrCreateRootDriveFolder();
+  var subFolders = rootFolder.getFoldersByName(ADMIN_SUBFOLDER_NAME);
+  if (subFolders.hasNext()) {
+    return subFolders.next();
+  }
+  return rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
 }
 
 function doPost(e) {
@@ -448,9 +469,155 @@ function doPost(e) {
       return jsonResponse({ status: 'ok', message: 'Pengaturan berhasil disimpan.' });
     }
 
+    if (action === 'uploadAdminDoc') {
+      var adminBase64 = String(body.file_base64 || '');
+      if (adminBase64.indexOf(',') !== -1) {
+        adminBase64 = adminBase64.split(',')[1];
+      }
+      if (!adminBase64) {
+        return jsonResponse({ status: 'error', message: 'Data file tidak ditemukan.' });
+      }
+
+      var adminFolder = getOrCreateAdminDriveFolder();
+      var rawFileName = String(body.file_name || 'Dokumen_Administrasi').trim();
+      var adminMime = String(body.mime_type || 'application/octet-stream');
+      var adminBlob = Utilities.newBlob(
+        Utilities.base64Decode(adminBase64),
+        adminMime,
+        rawFileName
+      );
+      var uploadedFile = adminFolder.createFile(adminBlob);
+      uploadedFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      var driveUrl =
+        'https://drive.google.com/file/d/' + uploadedFile.getId() + '/view?usp=sharing';
+
+      var adminSheet = getOrCreateSheet(ss, 'Administrasi_Guru');
+      var docId = String(body.id || 'ADM-' + Date.now()).trim();
+      var docTanggal = String(body.tanggal || new Date().toISOString());
+      var docJudul = String(body.judul_dokumen || body.judul || rawFileName).trim();
+      var docKategori = String(body.kategori || 'Lainnya').trim();
+      var docCatatan = String(body.catatan || '').trim();
+
+      var existingAdminRows = adminSheet.getDataRange().getValues();
+      var existingHdr = existingAdminRows[0].map(function (h) {
+        return String(h).trim();
+      });
+      var exIdIdx = existingHdr.indexOf('ID');
+      var updatedExisting = false;
+      for (var er = 1; er < existingAdminRows.length; er++) {
+        if (exIdIdx >= 0 && String(existingAdminRows[er][exIdIdx] || '').trim() === docId) {
+          var exRowNum = er + 1;
+          var exTgl = existingHdr.indexOf('Tanggal');
+          var exJdl = existingHdr.indexOf('Judul_Dokumen');
+          var exKat = existingHdr.indexOf('Kategori');
+          var exUrl = existingHdr.indexOf('URL_Drive');
+          var exCat = existingHdr.indexOf('Catatan');
+          if (exTgl >= 0) adminSheet.getRange(exRowNum, exTgl + 1).setValue(docTanggal);
+          if (exJdl >= 0) adminSheet.getRange(exRowNum, exJdl + 1).setValue(docJudul);
+          if (exKat >= 0) adminSheet.getRange(exRowNum, exKat + 1).setValue(docKategori);
+          if (exUrl >= 0) adminSheet.getRange(exRowNum, exUrl + 1).setValue(driveUrl);
+          if (exCat >= 0) adminSheet.getRange(exRowNum, exCat + 1).setValue(docCatatan);
+          updatedExisting = true;
+          break;
+        }
+      }
+      if (!updatedExisting) {
+        adminSheet.appendRow([docId, docTanggal, docJudul, docKategori, driveUrl, docCatatan]);
+      }
+
+      return jsonResponse({
+        status: 'ok',
+        message: 'Dokumen berhasil diunggah ke Drive & dicatat ke Administrasi_Guru.',
+        id: docId,
+        tanggal: docTanggal,
+        judul_dokumen: docJudul,
+        kategori: docKategori,
+        url_drive: driveUrl,
+        catatan: docCatatan,
+      });
+    }
+
+    if (action === 'saveAdminDoc') {
+      var sheetAdminSave = getOrCreateSheet(ss, 'Administrasi_Guru');
+      var rowsAdmin = sheetAdminSave.getDataRange().getValues();
+      var hdrAdmin = rowsAdmin[0].map(function (h) {
+        return String(h).trim();
+      });
+      var idIdx = hdrAdmin.indexOf('ID');
+      var tglIdx = hdrAdmin.indexOf('Tanggal');
+      var jdlIdx = hdrAdmin.indexOf('Judul_Dokumen');
+      var katIdx = hdrAdmin.indexOf('Kategori');
+      var urlIdx = hdrAdmin.indexOf('URL_Drive');
+      var catIdx = hdrAdmin.indexOf('Catatan');
+
+      var saveId = String(body.id || 'ADM-' + Date.now()).trim();
+      var saveTgl = String(body.tanggal || new Date().toISOString());
+      var saveJdl = String(body.judul_dokumen || body.judul || '').trim();
+      var saveKat = String(body.kategori || 'Lainnya').trim();
+      var saveUrl = String(body.url_drive || '').trim();
+      var saveCat = String(body.catatan || '').trim();
+      var foundAdmin = false;
+
+      for (var ar = 1; ar < rowsAdmin.length; ar++) {
+        if (idIdx >= 0 && String(rowsAdmin[ar][idIdx] || '').trim() === saveId) {
+          var rowA = ar + 1;
+          if (tglIdx >= 0) sheetAdminSave.getRange(rowA, tglIdx + 1).setValue(saveTgl);
+          if (jdlIdx >= 0) sheetAdminSave.getRange(rowA, jdlIdx + 1).setValue(saveJdl);
+          if (katIdx >= 0) sheetAdminSave.getRange(rowA, katIdx + 1).setValue(saveKat);
+          if (urlIdx >= 0) sheetAdminSave.getRange(rowA, urlIdx + 1).setValue(saveUrl);
+          if (catIdx >= 0) sheetAdminSave.getRange(rowA, catIdx + 1).setValue(saveCat);
+          foundAdmin = true;
+          break;
+        }
+      }
+
+      if (!foundAdmin) {
+        sheetAdminSave.appendRow([saveId, saveTgl, saveJdl, saveKat, saveUrl, saveCat]);
+      }
+
+      return jsonResponse({
+        status: 'ok',
+        message: 'Dokumen Administrasi_Guru berhasil disimpan.',
+        id: saveId,
+      });
+    }
+
+    if (action === 'deleteAdminDoc') {
+      var sheetAdminDel = getOrCreateSheet(ss, 'Administrasi_Guru');
+      var rowsAdminDel = sheetAdminDel.getDataRange().getValues();
+      var hdrAdminDel = rowsAdminDel[0].map(function (h) {
+        return String(h).trim();
+      });
+      var delIdIdx = hdrAdminDel.indexOf('ID');
+      var targetDelId = String(body.id || '').trim();
+      var removedAdmin = 0;
+
+      for (var dr = rowsAdminDel.length - 1; dr >= 1; dr--) {
+        if (delIdIdx >= 0 && String(rowsAdminDel[dr][delIdIdx] || '').trim() === targetDelId) {
+          sheetAdminDel.deleteRow(dr + 1);
+          removedAdmin++;
+        }
+      }
+
+      return jsonResponse({
+        status: 'ok',
+        deletedCount: removedAdmin,
+        message: 'Dokumen Administrasi_Guru berhasil dihapus.',
+      });
+    }
+
     if (action === 'replaceSheet') {
       var sheetName = String(body.sheetName || '');
-      var allowed = ['Data_Siswa', 'Materi', 'BankSoal', 'KisiKisi', 'SoalGasing', 'HasilUjian', 'HasilGasing'];
+      var allowed = [
+        'Data_Siswa',
+        'Materi',
+        'BankSoal',
+        'KisiKisi',
+        'SoalGasing',
+        'HasilUjian',
+        'HasilGasing',
+        'Administrasi_Guru',
+      ];
       if (allowed.indexOf(sheetName) === -1) {
         return jsonResponse({ status: 'error', message: 'Nama sheet tidak valid: ' + sheetName });
       }

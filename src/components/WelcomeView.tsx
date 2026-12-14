@@ -95,18 +95,13 @@ export function WelcomeView({
             {/* School Identity + Logo + KLS. 5 Badge */}
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <SchoolLogo className="w-11 h-11" />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center px-3 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-sky-600 text-white text-xs font-bold tracking-wider uppercase whitespace-nowrap shadow-xs">
-                    KLS. 5
-                  </span>
-                  <span className="text-sm font-medium text-slate-700">
-                    SD Negeri 1 Dauh Waru · Ruang Belajar &amp; Evaluasi
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Guru Kelas V: <strong className="text-slate-700 font-semibold">I Gusti Ngurah Putu Angga Prawita, S.Pd.</strong>
-                </p>
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <span className="inline-flex items-center px-3 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-sky-600 text-white text-xs font-bold tracking-wider uppercase whitespace-nowrap shadow-xs">
+                  KLS. 5
+                </span>
+                <span className="text-sm font-medium text-slate-700">
+                  SD Negeri 1 Dauh Waru · Ruang Belajar &amp; Evaluasi
+                </span>
               </div>
             </div>
 
@@ -233,7 +228,7 @@ export function WelcomeView({
         </motion.div>
       </main>
 
-      <PortalFooter />
+      <PortalFooter footerText="SD Negeri 1 Dauh Waru · Kelas 5" />
     </div>
   );
 }

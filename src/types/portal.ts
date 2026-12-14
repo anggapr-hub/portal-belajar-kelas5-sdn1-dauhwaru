@@ -155,6 +155,7 @@ export interface PortalDatabase {
   Pengaturan: PengaturanRow[];
   SoalGasing: SoalGasingRow[];
   HasilGasing: HasilGasingRow[];
+  AdministrasiGuru: GuruAdminDocItem[];
 }
 
 export type ConnectionMode = 'loading' | 'live' | 'fallback';

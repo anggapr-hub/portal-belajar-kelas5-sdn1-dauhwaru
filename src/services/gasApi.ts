@@ -4,6 +4,7 @@ import {
   DataSiswaRow,
   GasingAnnotationArtifact,
   GasingStroke,
+  GuruAdminDocItem,
   HasilGasingRow,
   HasilUjianRow,
   KisiKisiRow,
@@ -15,12 +16,13 @@ import {
 import { FALLBACK_PORTAL_DATA } from '../data/fallbackData';
 
 export const DEFAULT_GAS_URL =
-  'https://script.google.com/macros/s/AKfycbyAY3DUlb2hXlvBi7wv1xhvBjOy-GuwBFGxIfxMbdWbUfjjjPGecsdET_8Z9qwRWOJb/exec';
+  'https://script.google.com/macros/s/AKfycbw94XRqYt8N68WVgb9KB4WTu2o8tB2J53VCK7K_TqSmSkHWHrdHs14AyrG4-bkBuZhZ/exec';
 
-const GAS_URL_STORAGE_KEY = 'sdn1_dauhwaru_gas_url_v2';
+const GAS_URL_STORAGE_KEY = 'sdn1_dauhwaru_gas_url_v3';
 
 export function getGasUrl(): string {
   try {
+    localStorage.removeItem('sdn1_dauhwaru_gas_url_v2');
     const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
     if (saved && saved.trim().startsWith('https://')) {
       return saved.trim();
@@ -444,6 +446,24 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
   });
 }
 
+function normalizeAdministrasiGuru(rows: unknown[]): GuruAdminDocItem[] {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((r: any, idx: number) => ({
+      id: toStr(r?.ID ?? r?.id ?? r?.id_dokumen).trim() || `adm-sheet-${idx + 1}`,
+      judul: toStr(r?.Judul_Dokumen ?? r?.judul_dokumen ?? r?.judul).trim(),
+      kategori: toStr(r?.Kategori ?? r?.kategori).trim() || 'Lainnya',
+      url_drive: toStr(r?.URL_Drive ?? r?.url_drive ?? r?.url).trim(),
+      catatan: toStr(r?.Catatan ?? r?.catatan).trim(),
+      updated_at:
+        toStr(r?.Tanggal ?? r?.tanggal ?? r?.updated_at).trim() || new Date().toISOString(),
+    }))
+    .filter((item) => item.judul !== '' && item.url_drive !== '')
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
+const ADMIN_DOCS_SERVER_SYNCED_KEY = 'sdn1_dauhwaru_admin_docs_synced_v1';
+
 export async function fetchAllPortalData(): Promise<{
   data: PortalDatabase;
   isLive: boolean;
@@ -469,6 +489,31 @@ export async function fetchAllPortalData(): Promise<{
       throw new Error('Format respons Spreadsheet tidak valid');
     }
 
+    const rawAdmin =
+      payload.Administrasi_Guru ?? payload.AdministrasiGuru ?? payload.administrasi_guru;
+    const hasServerAdminTab = Array.isArray(rawAdmin);
+    let resolvedAdminDocs: GuruAdminDocItem[] = loadGuruAdminDocs();
+
+    if (hasServerAdminTab) {
+      const serverDocs = normalizeAdministrasiGuru(rawAdmin);
+      let previouslySynced = false;
+      try {
+        previouslySynced = localStorage.getItem(ADMIN_DOCS_SERVER_SYNCED_KEY) === 'true';
+      } catch {
+        previouslySynced = false;
+      }
+
+      if (serverDocs.length > 0 || previouslySynced) {
+        resolvedAdminDocs = serverDocs;
+        saveGuruAdminDocs(serverDocs);
+        try {
+          localStorage.setItem(ADMIN_DOCS_SERVER_SYNCED_KEY, 'true');
+        } catch {
+          // ignore storage errors
+        }
+      }
+    }
+
     // IMPORTANT: Keep actual spreadsheet arrays even if empty — NEVER overwrite live data with dummy data
     const liveData: PortalDatabase = {
       DataSiswa: normalizeDataSiswa(
@@ -481,13 +526,17 @@ export async function fetchAllPortalData(): Promise<{
       Pengaturan: normalizePengaturan(payload.Pengaturan ?? payload.pengaturan ?? []),
       SoalGasing: normalizeSoalGasing(payload.SoalGasing ?? payload.soal_gasing ?? []),
       HasilGasing: normalizeHasilGasing(payload.HasilGasing ?? payload.hasil_gasing ?? []),
+      AdministrasiGuru: resolvedAdminDocs,
     };
 
     return { data: liveData, isLive: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal terhubung ke Spreadsheet';
     return {
-      data: structuredClone(FALLBACK_PORTAL_DATA),
+      data: {
+        ...structuredClone(FALLBACK_PORTAL_DATA),
+        AdministrasiGuru: loadGuruAdminDocs(),
+      },
       isLive: false,
       errorMessage: message,
     };
