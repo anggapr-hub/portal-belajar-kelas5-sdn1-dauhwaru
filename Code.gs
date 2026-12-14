@@ -73,6 +73,7 @@ var GASING_FOLDER_NAME = 'Hasil GASING Kelas 5';
 var GASING_CORRECTED_SUBFOLDER_NAME = 'Hasil GASING Terkoreksi';
 var ROOT_DRIVE_FOLDER_NAME = 'WEB SD 1 DAUHWARU';
 var ADMIN_SUBFOLDER_NAME = 'Administrasi_Guru';
+var ADMIN_MAIN_FOLDER_ID = '1oUnKmacry30lmv9YcHMl9_cslUUlGxtR';
 
 function getOrCreateSheet(ss, sheetName) {
   var sheet = ss.getSheetByName(sheetName);
@@ -190,11 +191,22 @@ function getOrCreateRootDriveFolder() {
 }
 
 function getOrCreateAdminDriveFolder(kategori) {
-  var rootFolder = getOrCreateRootDriveFolder();
-  var subFolders = rootFolder.getFoldersByName(ADMIN_SUBFOLDER_NAME);
-  var adminFolder = subFolders.hasNext()
-    ? subFolders.next()
-    : rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
+  var adminFolder = null;
+  try {
+    if (ADMIN_MAIN_FOLDER_ID) {
+      adminFolder = DriveApp.getFolderById(ADMIN_MAIN_FOLDER_ID);
+    }
+  } catch (eFolderById) {
+    adminFolder = null;
+  }
+
+  if (!adminFolder) {
+    var rootFolder = getOrCreateRootDriveFolder();
+    var subFolders = rootFolder.getFoldersByName(ADMIN_SUBFOLDER_NAME);
+    adminFolder = subFolders.hasNext()
+      ? subFolders.next()
+      : rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
+  }
 
   var rawCat = String(kategori || '').trim();
   if (!rawCat) {
