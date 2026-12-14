@@ -14,6 +14,7 @@ import {
   SoalGasingRow,
 } from '../types/portal';
 import { FALLBACK_PORTAL_DATA } from '../data/fallbackData';
+import { resolveDriveImageUrl } from '../utils/helpers';
 
 export const DEFAULT_GAS_URL =
   'https://script.google.com/macros/s/AKfycbw94XRqYt8N68WVgb9KB4WTu2o8tB2J53VCK7K_TqSmSkHWHrdHs14AyrG4-bkBuZhZ/exec';
@@ -414,6 +415,9 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
   if (!Array.isArray(rows)) return [];
   const savedMap = getGasingKoreksiMap();
   return rows.map((r: any) => {
+    const rawKoreksiLink = toStr(r?.link_foto_koreksi).trim();
+    const rawTglDiperiksa = toStr(r?.tgl_diperiksa).trim();
+    const resolvedKoreksiImg = rawKoreksiLink ? resolveDriveImageUrl(rawKoreksiLink) : undefined;
     const normalized: HasilGasingRow = {
       timestamp: toStr(r?.timestamp),
       nama_siswa: toStr(r?.nama_siswa),
@@ -424,7 +428,9 @@ function normalizeHasilGasing(rows: unknown[]): HasilGasingRow[] {
       skor: r?.skor === '' || r?.skor === null || r?.skor === undefined ? '' : toNum(r?.skor, 0),
       catatan_guru: toStr(r?.catatan_guru),
       status: toStr(r?.status || 'Menunggu Koreksi'),
-      annotated_composite_url: toStr(r?.link_foto_koreksi) || undefined,
+      link_foto_koreksi: rawKoreksiLink || undefined,
+      tgl_diperiksa: rawTglDiperiksa || undefined,
+      annotated_composite_url: resolvedKoreksiImg,
     };
     const saved =
       savedMap[getGasingRowKey(normalized)] || savedMap[getGasingFallbackKey(normalized)];
@@ -547,7 +553,15 @@ export async function postGasAction<T = any>(
   action: string,
   payload: Record<string, unknown> = {},
   isLiveMode = true
-): Promise<{ ok: boolean; data?: T; message?: string }> {
+): Promise<{
+  ok: boolean;
+  data?: T;
+  message?: string;
+  url_drive?: string;
+  URL_Drive?: string;
+  url?: string;
+  driveUrl?: string;
+}> {
   if (!isLiveMode) {
     // Allow local preview simulation while warning user it's offline preview
     return { ok: true, message: 'Tersimpan sementara di mode pratinjau lokal.' };
@@ -574,7 +588,26 @@ export async function postGasAction<T = any>(
       if (parsed?.status === 'error' || parsed?.ok === false) {
         return { ok: false, message: parsed?.message || 'Terjadi kesalahan pada server GAS.' };
       }
-      return { ok: true, data: parsed, message: parsed?.message };
+      const nested = parsed?.data && typeof parsed.data === 'object' ? parsed.data : {};
+      const resolvedUrl =
+        parsed?.url_drive ||
+        parsed?.URL_Drive ||
+        parsed?.url ||
+        parsed?.driveUrl ||
+        nested?.url_drive ||
+        nested?.URL_Drive ||
+        nested?.url ||
+        nested?.driveUrl ||
+        undefined;
+      return {
+        ok: true,
+        data: parsed,
+        message: parsed?.message,
+        url_drive: resolvedUrl,
+        URL_Drive: parsed?.URL_Drive || nested?.URL_Drive,
+        url: parsed?.url || nested?.url,
+        driveUrl: parsed?.driveUrl || nested?.driveUrl,
+      };
     } catch {
       return { ok: true };
     }

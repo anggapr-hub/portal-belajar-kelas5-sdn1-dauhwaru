@@ -37,7 +37,7 @@ import {
   saveSignatoriesLocal,
   settingsToRows,
 } from '../services/gasApi';
-import { downloadTextFile } from '../utils/helpers';
+import { downloadTextFile, resolveDriveImageUrl } from '../utils/helpers';
 import { DocReportSpec } from '../utils/docExport';
 import { BackToHomeBar, ConnectionStatusStrip, PortalFooter, SchoolLogo } from './PortalChrome';
 import { DocPreviewModal } from './DocPreviewModal';
@@ -418,9 +418,11 @@ export function GuruPanelView({
     updated: HasilGasingRow,
     artifact?: GasingAnnotationArtifact
   ): Promise<boolean> => {
+    const checkedAt = updated.tgl_diperiksa || new Date().toISOString();
     const normalizedRow: HasilGasingRow = {
       ...updated,
       status: updated.status || 'Sudah Dikoreksi',
+      tgl_diperiksa: checkedAt,
     };
     saveGasingCorrectionLocal(normalizedRow, artifact);
     onUpdateDb((prev) => ({
@@ -434,12 +436,19 @@ export function GuruPanelView({
       ),
     }));
 
-    const rawAnnotatedUrl = artifact?.compositeDataUrl || '';
+    const rawAnnotatedUrl =
+      artifact?.compositeDataUrl || artifact?.driveUploadDataUrl || '';
     const annotatedBase64 = rawAnnotatedUrl.includes(',')
       ? rawAnnotatedUrl.split(',')[1]
       : '';
+    const annotatedMimeType =
+      artifact?.driveUploadMimeType || 'image/jpeg';
 
-    const res = await postGasAction<{ link_foto_koreksi?: string }>(
+    const res = await postGasAction<{
+      link_foto_koreksi?: string;
+      tgl_diperiksa?: string;
+      data?: { link_foto_koreksi?: string; tgl_diperiksa?: string };
+    }>(
       'updateKoreksiGasing',
       {
         timestamp: normalizedRow.timestamp,
@@ -449,21 +458,34 @@ export function GuruPanelView({
         skor: normalizedRow.skor,
         catatan_guru: normalizedRow.catatan_guru,
         status: normalizedRow.status,
-        has_annotation: Boolean(artifact?.overlayDataUrl || artifact?.compositeDataUrl),
+        tgl_diperiksa: checkedAt,
+        has_annotation: Boolean(
+          artifact?.overlayDataUrl ||
+            artifact?.compositeDataUrl ||
+            artifact?.driveUploadDataUrl
+        ),
         annotated_foto_base64: annotatedBase64 || undefined,
-        annotated_mime_type: annotatedBase64 ? 'image/jpeg' : undefined,
+        annotated_mime_type: annotatedBase64 ? annotatedMimeType : undefined,
       },
       connectionMode === 'live'
     );
 
-    const serverLink =
-      res.ok && res.data && typeof res.data.link_foto_koreksi === 'string'
-        ? res.data.link_foto_koreksi
-        : '';
-    if (serverLink) {
+    const serverData = res.data?.data && typeof res.data.data === 'object' ? res.data.data : undefined;
+    const rawServerLink =
+      res.data?.link_foto_koreksi || serverData?.link_foto_koreksi || '';
+    const serverLink = typeof rawServerLink === 'string' ? rawServerLink.trim() : '';
+    const rawServerTgl =
+      res.data?.tgl_diperiksa || serverData?.tgl_diperiksa || '';
+    const serverTgl = typeof rawServerTgl === 'string' ? rawServerTgl.trim() : '';
+
+    if (res.ok && (serverLink || serverTgl)) {
       const syncedRow: HasilGasingRow = {
         ...normalizedRow,
-        annotated_composite_url: serverLink,
+        link_foto_koreksi: serverLink || normalizedRow.link_foto_koreksi,
+        tgl_diperiksa: serverTgl || normalizedRow.tgl_diperiksa,
+        annotated_composite_url:
+          artifact?.compositeDataUrl ||
+          (serverLink ? resolveDriveImageUrl(serverLink) : normalizedRow.annotated_composite_url),
       };
       saveGasingCorrectionLocal(syncedRow, artifact);
       onUpdateDb((prev) => ({
@@ -480,7 +502,9 @@ export function GuruPanelView({
 
     flashToast(
       res.ok
-        ? 'Nilai & hasil coretan Matematika GASING disimpan.'
+        ? serverLink
+          ? 'Nilai & hasil koreksi GASING tersimpan ke Google Drive.'
+          : 'Nilai & hasil coretan Matematika GASING disimpan.'
         : res.message || 'Gagal menyimpan ke server.'
     );
     return res.ok;

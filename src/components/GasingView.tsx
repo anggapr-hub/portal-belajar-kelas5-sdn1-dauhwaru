@@ -44,6 +44,7 @@ interface GasingPhotoInspection {
   overlaySrc: string;
   originalSrc: string;
   driveUrl: string;
+  correctedDriveUrl?: string;
 }
 
 interface GasingViewProps {
@@ -536,6 +537,7 @@ export function GasingView({
 
                   const compositeSrc =
                     row.annotated_composite_url ||
+                    (row.link_foto_koreksi ? resolveDriveImageUrl(row.link_foto_koreksi) : '') ||
                     idbSaved?.compositeDataUrl ||
                     localSaved?.compositeDataUrl ||
                     '';
@@ -544,7 +546,9 @@ export function GasingView({
                     idbSaved?.overlayDataUrl ||
                     localSaved?.overlayDataUrl ||
                     '';
-                  const hasAnnotation = Boolean(compositeSrc || overlaySrc);
+                  const hasAnnotation = Boolean(
+                    compositeSrc || overlaySrc || row.link_foto_koreksi
+                  );
                   const showingOriginal = Boolean(showOriginalMap[`${rowKey}-${idx}`]);
                   const originalFailed = Boolean(failedPhotoMap[`${rowKey}-${idx}`]);
                   const activeOverlay = !showingOriginal ? overlaySrc : '';
@@ -568,6 +572,11 @@ export function GasingView({
                           <h4 className="text-base font-bold text-slate-900 mt-0.5">
                             {row.nama_siswa} (Absen {row.no_absen})
                           </h4>
+                          {row.tgl_diperiksa && (
+                            <div className="text-xs text-emerald-700 font-medium mt-0.5">
+                              Diperiksa: {formatTimestampIndo(row.tgl_diperiksa)}
+                            </div>
+                          )}
                         </div>
                         <span
                           className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
@@ -592,6 +601,7 @@ export function GasingView({
                                 overlaySrc: showingOriginal ? '' : overlaySrc,
                                 originalSrc: photoUrl,
                                 driveUrl: row.link_foto_kerja,
+                                correctedDriveUrl: row.link_foto_koreksi || '',
                               })
                             }
                             title="Klik untuk memperbesar hasil foto"
@@ -655,7 +665,7 @@ export function GasingView({
                               )}
                             </div>
 
-                            <div className="flex items-center gap-3 ml-auto">
+                            <div className="flex flex-wrap items-center gap-3 ml-auto">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -666,12 +676,23 @@ export function GasingView({
                                     overlaySrc: showingOriginal ? '' : overlaySrc,
                                     originalSrc: photoUrl,
                                     driveUrl: row.link_foto_kerja,
+                                    correctedDriveUrl: row.link_foto_koreksi || '',
                                   })
                                 }
                                 className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
                               >
                                 <Maximize2 className="w-3.5 h-3.5" /> Perbesar
                               </button>
+                              {row.link_foto_koreksi && (
+                                <a
+                                  href={row.link_foto_koreksi}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+                                >
+                                  Hasil Koreksi <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
                               {row.link_foto_kerja && (
                                 <a
                                   href={row.link_foto_kerja}
@@ -679,7 +700,8 @@ export function GasingView({
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
                                 >
-                                  Buka Drive <ExternalLink className="w-3.5 h-3.5" />
+                                  {row.link_foto_koreksi ? 'Foto Asli' : 'Buka Drive'}{' '}
+                                  <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
                               )}
                             </div>
@@ -748,7 +770,17 @@ export function GasingView({
                     : `Foto Pekerjaan — ${inspectedPhoto.namaSiswa}`}
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {inspectedPhoto.correctedDriveUrl && (
+                  <a
+                    href={inspectedPhoto.correctedDriveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+                  >
+                    Buka Hasil Koreksi <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
                 {inspectedPhoto.driveUrl && (
                   <a
                     href={inspectedPhoto.driveUrl}
@@ -756,7 +788,8 @@ export function GasingView({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-sky-700 hover:bg-sky-50 whitespace-nowrap"
                   >
-                    Buka Gambar Penuh <ExternalLink className="w-3.5 h-3.5" />
+                    {inspectedPhoto.correctedDriveUrl ? 'Buka Foto Asli' : 'Buka Gambar Penuh'}{' '}
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
                 <button

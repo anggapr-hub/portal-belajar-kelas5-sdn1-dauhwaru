@@ -187,6 +187,8 @@ export function GuruGasingTab({
                 'Status',
                 'Catatan Guru',
                 'Link Foto Kerja',
+                'Link Foto Koreksi',
+                'Tgl Diperiksa',
               ];
               const rows = filteredHasil.map((r) => [
                 r.timestamp,
@@ -198,6 +200,8 @@ export function GuruGasingTab({
                 r.status,
                 r.catatan_guru,
                 r.link_foto_kerja,
+                r.link_foto_koreksi || '',
+                r.tgl_diperiksa || '',
               ]);
               downloadTextFile(
                 `Rekap_Matematika_GASING_${new Date().toISOString().slice(0, 10)}.csv`,
@@ -251,6 +255,11 @@ export function GuruGasingTab({
                       </h4>
                       <div className="text-xs text-slate-500">
                         Lahir: {formatTanggalIndo(row.tanggal_lahir)}
+                        {row.tgl_diperiksa ? (
+                          <span className="ml-2 text-emerald-700 font-medium">
+                            · Diperiksa: {formatTimestampIndo(row.tgl_diperiksa)}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <span
@@ -267,10 +276,15 @@ export function GuruGasingTab({
                   {(() => {
                     const savedAnnot = getSavedGasingAnnotation(row);
                     const compositeSrc =
-                      row.annotated_composite_url || savedAnnot?.compositeDataUrl || '';
+                      row.annotated_composite_url ||
+                      (row.link_foto_koreksi ? resolveDriveImageUrl(row.link_foto_koreksi) : '') ||
+                      savedAnnot?.compositeDataUrl ||
+                      '';
                     const overlaySrc =
                       row.annotated_overlay_url || savedAnnot?.overlayDataUrl || '';
-                    const hasAnnotation = Boolean(compositeSrc || overlaySrc);
+                    const hasAnnotation = Boolean(
+                      compositeSrc || overlaySrc || row.link_foto_koreksi
+                    );
 
                     if (!previewSrc && !hasAnnotation) {
                       return (
@@ -326,16 +340,28 @@ export function GuruGasingTab({
                               </span>
                             )}
                           </div>
-                          {row.link_foto_kerja && (
-                            <a
-                              href={row.link_foto_kerja}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
-                            >
-                              Buka Tab Baru <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
+                          <div className="flex flex-wrap items-center gap-3 ml-auto">
+                            {row.link_foto_koreksi && (
+                              <a
+                                href={row.link_foto_koreksi}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+                              >
+                                Hasil Koreksi <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {row.link_foto_kerja && (
+                              <a
+                                href={row.link_foto_kerja}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+                              >
+                                Foto Asli <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );

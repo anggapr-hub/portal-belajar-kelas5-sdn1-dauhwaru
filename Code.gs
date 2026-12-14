@@ -62,12 +62,15 @@ var SHEET_SCHEMAS = {
     'skor',
     'catatan_guru',
     'status',
+    'link_foto_koreksi',
+    'tgl_diperiksa',
   ],
   Data_Siswa: ['nis_absen', 'nama_siswa', 'jenis_kelamin'],
   Administrasi_Guru: ['ID', 'Tanggal', 'Judul_Dokumen', 'Kategori', 'URL_Drive', 'Catatan'],
 };
 
 var GASING_FOLDER_NAME = 'Hasil GASING Kelas 5';
+var GASING_CORRECTED_SUBFOLDER_NAME = 'Hasil GASING Terkoreksi';
 var ROOT_DRIVE_FOLDER_NAME = 'WEB SD 1 DAUHWARU';
 var ADMIN_SUBFOLDER_NAME = 'Administrasi_Guru';
 
@@ -193,6 +196,33 @@ function getOrCreateAdminDriveFolder() {
     return subFolders.next();
   }
   return rootFolder.createFolder(ADMIN_SUBFOLDER_NAME);
+}
+
+function getOrCreateGasingCorrectedFolder() {
+  var rootFolder = getOrCreateRootDriveFolder();
+  var subFolders = rootFolder.getFoldersByName(GASING_CORRECTED_SUBFOLDER_NAME);
+  if (subFolders.hasNext()) {
+    return subFolders.next();
+  }
+  return rootFolder.createFolder(GASING_CORRECTED_SUBFOLDER_NAME);
+}
+
+function ensureSheetColumn(sheet, colName) {
+  var lastCol = sheet.getLastColumn();
+  if (lastCol <= 0) {
+    sheet.getRange(1, 1).setValue(colName);
+    sheet.getRange(1, 1).setFontWeight('bold');
+    return 0;
+  }
+  var hdr = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
+    return String(h || '').trim();
+  });
+  var idx = hdr.indexOf(colName);
+  if (idx !== -1) return idx;
+  var newCol = lastCol + 1;
+  sheet.getRange(1, newCol).setValue(colName);
+  sheet.getRange(1, newCol).setFontWeight('bold');
+  return newCol - 1;
 }
 
 function doPost(e) {
@@ -375,8 +405,15 @@ function doPost(e) {
       });
     }
 
-    if (action === 'updateKoreksiGasing') {
+    if (
+      action === 'updateKoreksiGasing' ||
+      action === 'update_koreksi_gasing' ||
+      action === 'grade_gasing'
+    ) {
       var sheetHG = getOrCreateSheet(ss, 'HasilGasing');
+      var koreksiLinkCol = ensureSheetColumn(sheetHG, 'link_foto_koreksi');
+      var tglDiperiksaCol = ensureSheetColumn(sheetHG, 'tgl_diperiksa');
+
       var rowsHG = sheetHG.getDataRange().getValues();
       var hdrHG = rowsHG[0].map(function (h) {
         return String(h).trim();
@@ -387,16 +424,23 @@ function doPost(e) {
       var skorCol = hdrHG.indexOf('skor');
       var catatanCol = hdrHG.indexOf('catatan_guru');
       var statusCol = hdrHG.indexOf('status');
-      var koreksiLinkCol = hdrHG.indexOf('link_foto_koreksi');
 
       var linkFotoKoreksi = '';
-      var rawAnnotated = String(body.annotated_foto_base64 || '');
+      var rawAnnotated = String(
+        body.annotated_foto_base64 ||
+          body.foto_koreksi_base64 ||
+          body.annotated_image_base64 ||
+          body.foto_base64 ||
+          ''
+      );
       if (rawAnnotated.indexOf(',') !== -1) {
         rawAnnotated = rawAnnotated.split(',')[1];
       }
       if (rawAnnotated) {
-        var folderKoreksi = getOrCreateGasingFolder();
+        var folderKoreksi = getOrCreateGasingCorrectedFolder();
         var safeNamaK = String(body.nama_siswa || 'Siswa').replace(/[^a-zA-Z0-9_-]/g, '_');
+        var mimeK = String(body.annotated_mime_type || body.mime_type || 'image/jpeg');
+        var extK = mimeK.indexOf('png') !== -1 ? '.png' : '.jpg';
         var koreksiName =
           'KOREKSI_GASING_' +
           safeNamaK +
@@ -406,20 +450,24 @@ function doPost(e) {
           (body.id_soal || 'Latihan') +
           '_' +
           Date.now() +
-          '.jpg';
+          extK;
         var koreksiBlob = Utilities.newBlob(
           Utilities.base64Decode(rawAnnotated),
-          body.annotated_mime_type || 'image/jpeg',
+          mimeK,
           koreksiName
         );
         var koreksiFile = folderKoreksi.createFile(koreksiBlob);
-        koreksiFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        linkFotoKoreksi = 'https://drive.google.com/file/d/' + koreksiFile.getId() + '/view?usp=sharing';
+        try {
+          koreksiFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        } catch (eShare) {}
+        linkFotoKoreksi =
+          'https://drive.google.com/file/d/' + koreksiFile.getId() + '/view?usp=sharing';
       }
 
       var tTs = String(body.timestamp || '').trim();
       var tNama = String(body.nama_siswa || '').trim();
       var tSoal = String(body.id_soal || '').trim();
+      var tglDiperiksaVal = String(body.tgl_diperiksa || new Date().toISOString()).trim();
       var found = false;
 
       for (var i = 1; i < rowsHG.length; i++) {
@@ -430,14 +478,24 @@ function doPost(e) {
             : String(rTs || '').trim();
         var rNama = String(rowsHG[i][namaCol] || '').trim();
         var rSoal = String(rowsHG[i][soalCol] || '').trim();
+        var tsMatched =
+          rTsStr === tTs ||
+          (rTsStr.length >= 19 &&
+            tTs.length >= 19 &&
+            rTsStr.slice(0, 19) === tTs.slice(0, 19));
 
-        if (rTsStr === tTs && rNama === tNama && (!tSoal || rSoal === tSoal)) {
+        if (tsMatched && rNama === tNama && (!tSoal || rSoal === tSoal)) {
           var targetRow = i + 1;
           if (skorCol >= 0) sheetHG.getRange(targetRow, skorCol + 1).setValue(body.skor);
-          if (catatanCol >= 0) sheetHG.getRange(targetRow, catatanCol + 1).setValue(body.catatan_guru || '');
-          if (statusCol >= 0) sheetHG.getRange(targetRow, statusCol + 1).setValue(body.status || 'Sudah Dikoreksi');
+          if (catatanCol >= 0)
+            sheetHG.getRange(targetRow, catatanCol + 1).setValue(body.catatan_guru || '');
+          if (statusCol >= 0)
+            sheetHG.getRange(targetRow, statusCol + 1).setValue(body.status || 'Sudah Dikoreksi');
           if (koreksiLinkCol >= 0 && linkFotoKoreksi) {
             sheetHG.getRange(targetRow, koreksiLinkCol + 1).setValue(linkFotoKoreksi);
+          }
+          if (tglDiperiksaCol >= 0) {
+            sheetHG.getRange(targetRow, tglDiperiksaCol + 1).setValue(tglDiperiksaVal);
           }
           found = true;
           break;
@@ -449,8 +507,13 @@ function doPost(e) {
       }
       return jsonResponse({
         status: 'ok',
-        message: 'Penilaian GASING berhasil disimpan.',
+        message: 'Penilaian & hasil koreksi GASING berhasil disimpan.',
         link_foto_koreksi: linkFotoKoreksi,
+        tgl_diperiksa: tglDiperiksaVal,
+        data: {
+          link_foto_koreksi: linkFotoKoreksi,
+          tgl_diperiksa: tglDiperiksaVal,
+        },
       });
     }
 
@@ -487,7 +550,9 @@ function doPost(e) {
         rawFileName
       );
       var uploadedFile = adminFolder.createFile(adminBlob);
-      uploadedFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      try {
+        uploadedFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (eAdminShare) {}
       var driveUrl =
         'https://drive.google.com/file/d/' + uploadedFile.getId() + '/view?usp=sharing';
 
@@ -525,6 +590,18 @@ function doPost(e) {
         adminSheet.appendRow([docId, docTanggal, docJudul, docKategori, driveUrl, docCatatan]);
       }
 
+      var adminDocPayload = {
+        id: docId,
+        tanggal: docTanggal,
+        judul_dokumen: docJudul,
+        kategori: docKategori,
+        url_drive: driveUrl,
+        URL_Drive: driveUrl,
+        url: driveUrl,
+        driveUrl: driveUrl,
+        catatan: docCatatan,
+      };
+
       return jsonResponse({
         status: 'ok',
         message: 'Dokumen berhasil diunggah ke Drive & dicatat ke Administrasi_Guru.',
@@ -533,7 +610,11 @@ function doPost(e) {
         judul_dokumen: docJudul,
         kategori: docKategori,
         url_drive: driveUrl,
+        URL_Drive: driveUrl,
+        url: driveUrl,
+        driveUrl: driveUrl,
         catatan: docCatatan,
+        data: adminDocPayload,
       });
     }
 

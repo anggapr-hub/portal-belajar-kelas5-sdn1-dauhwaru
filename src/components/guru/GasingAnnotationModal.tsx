@@ -415,6 +415,7 @@ export function GasingAnnotationModal({
 
     let overlayDataUrl = '';
     let compositeDataUrl = '';
+    let driveUploadDataUrl = '';
 
     const canvas = canvasRef.current;
     if (canvas && strokes.length > 0) {
@@ -433,33 +434,65 @@ export function GasingAnnotationModal({
           candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`);
         }
         const corsBg = await loadCorsSafeImage(candidates);
-        if (corsBg) {
-          const maxW = 960;
-          const scale = canvas.width > maxW ? maxW / canvas.width : 1;
-          const outW = Math.round(canvas.width * scale);
-          const outH = Math.round(canvas.height * scale);
-          const exportCanvas = document.createElement('canvas');
-          exportCanvas.width = outW;
-          exportCanvas.height = outH;
-          const ctx = exportCanvas.getContext('2d');
-          if (ctx) {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, outW, outH);
-            ctx.drawImage(corsBg, 0, 0, outW, outH);
-            ctx.drawImage(canvas, 0, 0, outW, outH);
-            compositeDataUrl = exportCanvas.toDataURL('image/jpeg', 0.76);
+        const maxW = 960;
+        const scale = canvas.width > maxW ? maxW / canvas.width : 1;
+        const outW = Math.round(canvas.width * scale);
+        const outH = Math.round(canvas.height * scale);
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = outW;
+        exportCanvas.height = outH;
+        const ctx = exportCanvas.getContext('2d');
+
+        if (corsBg && ctx) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, outW, outH);
+          ctx.drawImage(corsBg, 0, 0, outW, outH);
+          ctx.drawImage(canvas, 0, 0, outW, outH);
+          compositeDataUrl = exportCanvas.toDataURL('image/jpeg', 0.78);
+          driveUploadDataUrl = compositeDataUrl;
+        } else if (ctx) {
+          // CORS-safe ruled sheet composite so Drive always receives a clear teacher correction image
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, outW, outH);
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.lineWidth = 1;
+          for (let y = 70; y < outH; y += 38) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(outW, y);
+            ctx.stroke();
           }
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillRect(0, 0, outW, 56);
+          ctx.strokeStyle = '#CBD5E1';
+          ctx.beginPath();
+          ctx.moveTo(0, 56);
+          ctx.lineTo(outW, 56);
+          ctx.stroke();
+          ctx.fillStyle = '#0F172A';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText(
+            `Koreksi GASING: ${row.nama_siswa} (Absen ${row.no_absen}) · Nilai ${clampedScore}`,
+            18,
+            34
+          );
+          ctx.drawImage(canvas, 0, 0, outW, outH);
+          driveUploadDataUrl = exportCanvas.toDataURL('image/jpeg', 0.78);
         }
       } catch {
         compositeDataUrl = '';
       }
     }
 
+    const nowCheckedIso = new Date().toISOString();
+
     const artifact: GasingAnnotationArtifact = {
       compositeDataUrl: compositeDataUrl || undefined,
       overlayDataUrl: overlayDataUrl || undefined,
+      driveUploadDataUrl: driveUploadDataUrl || undefined,
+      driveUploadMimeType: driveUploadDataUrl ? 'image/jpeg' : undefined,
       strokes,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowCheckedIso,
     };
 
     const updatedRow: HasilGasingRow = {
@@ -467,7 +500,8 @@ export function GasingAnnotationModal({
       skor: clampedScore,
       catatan_guru: noteVal.trim(),
       status: 'Sudah Dikoreksi',
-      annotated_composite_url: compositeDataUrl || undefined,
+      tgl_diperiksa: nowCheckedIso,
+      annotated_composite_url: compositeDataUrl || row.annotated_composite_url || undefined,
       annotated_overlay_url: overlayDataUrl || undefined,
     };
 

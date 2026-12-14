@@ -323,8 +323,23 @@ export function GuruAdministrasiTab({
 
         const res = await postGasAction<{
           url_drive?: string;
+          URL_Drive?: string;
+          url?: string;
+          driveUrl?: string;
           id?: string;
+          ID?: string;
           tanggal?: string;
+          Tanggal?: string;
+          data?: {
+            url_drive?: string;
+            URL_Drive?: string;
+            url?: string;
+            driveUrl?: string;
+            id?: string;
+            ID?: string;
+            tanggal?: string;
+            Tanggal?: string;
+          };
         }>(
           'uploadAdminDoc',
           {
@@ -352,7 +367,30 @@ export function GuruAdministrasiTab({
           return;
         }
 
-        const returnedUrl = res.data?.url_drive ? String(res.data.url_drive).trim() : '';
+        const rawPayload = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<
+          string,
+          any
+        >;
+        const nestedPayload = (
+          rawPayload.data && typeof rawPayload.data === 'object' ? rawPayload.data : {}
+        ) as Record<string, any>;
+
+        const returnedUrl = String(
+          res.url_drive ||
+            res.URL_Drive ||
+            res.url ||
+            res.driveUrl ||
+            rawPayload.url_drive ||
+            rawPayload.URL_Drive ||
+            rawPayload.url ||
+            rawPayload.driveUrl ||
+            nestedPayload.url_drive ||
+            nestedPayload.URL_Drive ||
+            nestedPayload.url ||
+            nestedPayload.driveUrl ||
+            ''
+        ).trim();
+
         if (!returnedUrl) {
           setIsSubmitting(false);
           setUploadProgress(0);
@@ -363,16 +401,27 @@ export function GuruAdministrasiTab({
           return;
         }
 
+        const returnedId = String(
+          rawPayload.id || rawPayload.ID || nestedPayload.id || nestedPayload.ID || docId
+        ).trim();
+        const returnedTanggal = String(
+          rawPayload.tanggal ||
+            rawPayload.Tanggal ||
+            nestedPayload.tanggal ||
+            nestedPayload.Tanggal ||
+            nowIso
+        ).trim();
+
         setUploadProgress(100);
         setUploadStageText('Selesai! Dokumen tersimpan di Google Drive & Administrasi_Guru.');
 
         const savedDoc: GuruAdminDocItem = {
-          id: res.data?.id ? String(res.data.id) : docId,
+          id: returnedId,
           judul: derivedJudul,
           kategori: kategoriDraft,
           url_drive: returnedUrl,
           catatan: catatanDraft.trim(),
-          updated_at: res.data?.tanggal ? String(res.data.tanggal) : nowIso,
+          updated_at: returnedTanggal,
         };
 
         const nextDocs = editingId

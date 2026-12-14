@@ -121,6 +121,8 @@ export interface GasingStroke {
 export interface GasingAnnotationArtifact {
   compositeDataUrl?: string;
   overlayDataUrl?: string;
+  driveUploadDataUrl?: string;
+  driveUploadMimeType?: string;
   strokes?: GasingStroke[];
   updatedAt?: string;
 }
@@ -135,6 +137,8 @@ export interface HasilGasingRow {
   skor: number | string;
   catatan_guru: string;
   status: string;
+  link_foto_koreksi?: string;
+  tgl_diperiksa?: string;
   annotated_composite_url?: string;
   annotated_overlay_url?: string;
 }
