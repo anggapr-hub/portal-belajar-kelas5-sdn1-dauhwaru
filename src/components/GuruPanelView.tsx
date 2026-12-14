@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   BookOpen,
@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   FolderLock,
   KeyRound,
-  Lock,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -585,31 +584,28 @@ export function GuruPanelView({
           </div>
         </header>
 
-        <main className="flex-1 flex flex-col items-center justify-center p-4 pb-8 sm:pb-10 bg-gradient-to-br from-slate-50 via-emerald-50/40 to-sky-50/50">
+        <main className="flex-1 flex flex-col items-center justify-center p-4 pb-8 sm:pb-10 bg-gradient-to-br from-[#f8fafc] via-indigo-50/40 to-emerald-50/35">
           <motion.form
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            initial={{ opacity: 0, y: 12, scale: 0.992 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             onSubmit={handleUnlock}
-            className="bg-white border border-slate-200/90 rounded-2xl max-w-lg w-full p-5 sm:p-7 space-y-4 sm:space-y-5 shadow-md shadow-slate-200/60"
+            className="bg-white/95 backdrop-blur-md border border-slate-200/70 rounded-3xl max-w-lg w-full p-5 sm:p-7 space-y-4 sm:space-y-5 shadow-sm shadow-slate-200/50"
           >
             <div className="flex items-center gap-3.5">
               <SchoolLogo className="w-12 h-12 shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  <Lock className="w-3.5 h-3.5" /> Akses Terproteksi PIN
-                </div>
                 <h1 className="text-lg font-bold text-slate-900">Panel Guru</h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Administrasi guru, rekap nilai, koreksi uraian &amp; GASING, bank soal, kisi-kisi
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 p-3.5 text-xs text-amber-950 leading-relaxed">
+            <div className="rounded-2xl bg-amber-50/70 border border-amber-200/70 p-3.5 text-xs text-amber-950 leading-relaxed">
               {activeMode === 'administrasi'
-                ? 'Mohon maaf, akses dokumen Administrasi Guru bersifat terbatas dan hanya dapat dibuka oleh guru yang memiliki PIN. Apabila Anda memerlukan dokumen terkait, silakan menghubungi guru yang bersangkutan secara langsung.'
-                : 'Mohon maaf, akses Panel Guru bersifat terbatas dan hanya dapat dibuka oleh guru yang memiliki PIN. Apabila Anda memerlukan informasi atau dokumen terkait, silakan menghubungi guru yang bersangkutan secara langsung.'}
+                ? 'Akses dokumen Administrasi Guru bersifat terbatas untuk guru kelas. Silakan verifikasi PIN guru Anda untuk melanjutkan.'
+                : 'Akses Panel Guru bersifat terbatas untuk guru kelas. Silakan verifikasi PIN guru Anda untuk melanjutkan.'}
             </div>
 
             <div className="space-y-2">
@@ -620,10 +616,10 @@ export function GuruPanelView({
                 <button
                   type="button"
                   onClick={() => handleSelectMode('penilaian')}
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                     activeMode === 'penilaian'
-                      ? 'border-sky-600 bg-sky-50/80 ring-1 ring-sky-600'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-sky-300 bg-sky-50/80 ring-1 ring-sky-300/70 shadow-2xs'
+                      : 'border-slate-200/80 bg-white hover:bg-slate-50/80'
                   }`}
                 >
                   <ClipboardCheck
@@ -642,10 +638,10 @@ export function GuruPanelView({
                 <button
                   type="button"
                   onClick={() => handleSelectMode('administrasi')}
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                     activeMode === 'administrasi'
-                      ? 'border-emerald-600 bg-emerald-50/80 ring-1 ring-emerald-600'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-emerald-300 bg-emerald-50/80 ring-1 ring-emerald-300/70 shadow-2xs'
+                      : 'border-slate-200/80 bg-white hover:bg-slate-50/80'
                   }`}
                 >
                   <FolderLock
@@ -656,7 +652,7 @@ export function GuruPanelView({
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900">Akses Administrasi Guru</div>
                     <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                      Tautan file &amp; folder Google Drive (PIN khusus)
+                      Kelola tautan &amp; berkas Google Drive guru
                     </div>
                   </div>
                 </button>
@@ -676,12 +672,12 @@ export function GuruPanelView({
                 onChange={(e) => setPinInput(e.target.value)}
                 placeholder={
                   activeMode === 'administrasi'
-                    ? 'PIN khusus Administrasi Guru...'
+                    ? 'Masukkan PIN Administrasi...'
                     : 'PIN dari sheet Pengaturan...'
                 }
                 required
                 autoFocus
-                className="w-full px-4 py-2.5 text-base rounded-xl border border-slate-200 focus:border-slate-900 focus:outline-none font-mono-tabular tracking-widest"
+                className="w-full px-4 py-2.5 text-base rounded-xl border border-slate-200/90 focus:border-indigo-400 focus:outline-none font-mono-tabular tracking-widest transition-colors"
               />
             </div>
 
@@ -689,10 +685,10 @@ export function GuruPanelView({
 
             <button
               type="submit"
-              className={`w-full py-2.5 rounded-xl text-white text-sm font-bold transition-colors cursor-pointer ${
+              className={`w-full py-2.5 rounded-xl text-white text-sm font-bold transition-all duration-200 active:scale-[0.99] cursor-pointer shadow-xs ${
                 activeMode === 'administrasi'
-                  ? 'bg-emerald-700 hover:bg-emerald-800'
-                  : 'bg-slate-900 hover:bg-slate-800'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
               }`}
             >
               {activeMode === 'administrasi'
@@ -720,11 +716,11 @@ export function GuruPanelView({
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-[#f7f9fb]">
       {/* Top Bar */}
-      <header className="no-print bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-xs">
+      <header className="no-print bg-white/90 backdrop-blur-md border-b border-slate-200/60 sticky top-0 z-30 shadow-2xs">
         {/* Top Utility Bar */}
-        <div className="bg-slate-50/90 border-b border-slate-200/70">
+        <div className="bg-slate-50/70 border-b border-slate-200/50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-xs font-medium text-slate-500">
               SD Negeri 1 Dauh Waru · Kelas 5
@@ -751,7 +747,7 @@ export function GuruPanelView({
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               {activeMode === 'administrasi'
-                ? 'Ruang khusus dokumen & tautan Google Drive guru (terproteksi PIN Administrasi)'
+                ? 'Ruang khusus dokumen & tautan Google Drive guru'
                 : 'Administrasi guru, rekap nilai, koreksi uraian & GASING, bank soal, kisi-kisi'}
             </p>
           </div>
@@ -764,10 +760,10 @@ export function GuruPanelView({
             <button
               type="button"
               onClick={() => handleSelectMode('administrasi')}
-              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50 via-white to-teal-50/70 shadow-xs hover:border-emerald-400 hover:shadow-sm active:scale-[0.995] text-left transition-all duration-150 cursor-pointer"
+              className="w-full card-pastel-emerald flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-emerald-200/75 shadow-2xs hover:border-emerald-300/90 hover:shadow-sm active:scale-[0.995] text-left transition-all duration-200 cursor-pointer"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white shadow-xs shrink-0">
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-emerald-200/60 text-emerald-700 shadow-2xs shrink-0">
                   <FolderLock className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
@@ -775,11 +771,11 @@ export function GuruPanelView({
                     Akses Administrasi Guru
                   </div>
                   <div className="text-xs text-slate-600">
-                    Kelola tautan file &amp; folder Google Drive guru (terproteksi PIN khusus)
+                    Kelola tautan file &amp; folder Google Drive guru
                   </div>
                 </div>
               </div>
-              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold shadow-xs shrink-0 whitespace-nowrap self-start sm:self-center">
+              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-2xs shrink-0 whitespace-nowrap self-start sm:self-center">
                 Buka Administrasi <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </button>
@@ -789,10 +785,10 @@ export function GuruPanelView({
             <button
               type="button"
               onClick={() => handleSelectMode('penilaian')}
-              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-sky-200/90 bg-gradient-to-r from-sky-50 via-white to-indigo-50/70 shadow-xs hover:border-sky-400 hover:shadow-sm active:scale-[0.995] text-left transition-all duration-150 cursor-pointer"
+              className="w-full card-pastel-sky flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-5 py-3.5 rounded-2xl border border-sky-200/75 shadow-2xs hover:border-sky-300/90 hover:shadow-sm active:scale-[0.995] text-left transition-all duration-200 cursor-pointer"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-sky-600 text-white shadow-xs shrink-0">
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-sky-200/60 text-sky-700 shadow-2xs shrink-0">
                   <ClipboardCheck className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
@@ -804,7 +800,7 @@ export function GuruPanelView({
                   </div>
                 </div>
               </div>
-              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold shadow-xs shrink-0 whitespace-nowrap self-start sm:self-center">
+              <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold shadow-2xs shrink-0 whitespace-nowrap self-start sm:self-center">
                 Buka Penilaian <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </button>
@@ -812,130 +808,149 @@ export function GuruPanelView({
         )}
 
         {toastMsg && (
-          <div className="no-print px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+          <div className="no-print px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs font-bold text-emerald-800">
             {toastMsg}
           </div>
         )}
 
-        {activeMode === 'administrasi' ? (
-          <GuruAdministrasiTab
-            adminDocs={db.AdministrasiGuru}
-            connectionMode={connectionMode}
-            isPinVerified={adminUnlocked}
-            onVerifyPin={handleVerifyAdminPin}
-            onLockAdminTab={handleLockAdminTab}
-            onUpdateAdminDocs={(nextDocs) =>
-              onUpdateDb((prev) => ({ ...prev, AdministrasiGuru: nextDocs }))
-            }
-            onRefreshData={onRefresh}
-            onNotify={flashToast}
-          />
-        ) : (
-          <>
-            {/* Dynamic Clickable Teacher Overview KPI Strip */}
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
-        >
-          <button
-            type="button"
-            onClick={() => handleNavigateKpiCard('materi')}
-            className={`group text-left bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
-              activeTab === 'materi' ? 'ring-2 ring-offset-2 ring-emerald-700' : ''
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">
-                Materi Belajar
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalMateri}</p>
-              <p className="text-xs text-emerald-50/90 mt-1">Tersinkron ke Ruang Belajar</p>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
-                Kelola Materi <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
-              <BookOpen className="w-5 h-5 text-white" />
-            </span>
-          </button>
+        <AnimatePresence mode="wait" initial={false}>
+          {activeMode === 'administrasi' ? (
+            <motion.div
+              key="mode-administrasi"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <GuruAdministrasiTab
+                adminDocs={db.AdministrasiGuru}
+                connectionMode={connectionMode}
+                isPinVerified={adminUnlocked}
+                onVerifyPin={handleVerifyAdminPin}
+                onLockAdminTab={handleLockAdminTab}
+                onUpdateAdminDocs={(nextDocs) =>
+                  onUpdateDb((prev) => ({ ...prev, AdministrasiGuru: nextDocs }))
+                }
+                onRefreshData={onRefresh}
+                onNotify={flashToast}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="mode-penilaian"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
+              {/* Dynamic Clickable Teacher Overview KPI Strip */}
+              <section className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => handleNavigateKpiCard('materi')}
+                  className={`group card-pastel-emerald text-left text-slate-900 rounded-2xl border p-4 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    activeTab === 'materi'
+                      ? 'border-emerald-400 ring-2 ring-emerald-500/30'
+                      : 'border-emerald-200/75 hover:border-emerald-300/90'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                      Materi Belajar
+                    </p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{kpiStats.totalMateri}</p>
+                    <p className="text-xs text-slate-600 mt-1">Tersinkron ke Ruang Belajar</p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 mt-2">
+                      Kelola Materi <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-emerald-200/60 shadow-2xs shrink-0">
+                    <BookOpen className="w-5 h-5 text-emerald-700" />
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigateKpiCard('bank_soal')}
-            className={`group text-left bg-gradient-to-br from-sky-600 to-blue-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-              activeTab === 'bank_soal' ? 'ring-2 ring-offset-2 ring-blue-700' : ''
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-sky-100 uppercase tracking-wider">
-                Bank Soal &amp; Kisi
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalSoal}</p>
-              <p className="text-xs text-sky-50/90 mt-1 tabular-nums">
-                {kpiStats.totalKisi} indikator kisi-kisi
-              </p>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
-                Buka Bank Soal <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
-              <FileSpreadsheet className="w-5 h-5 text-white" />
-            </span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigateKpiCard('bank_soal')}
+                  className={`group card-pastel-sky text-left text-slate-900 rounded-2xl border p-4 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                    activeTab === 'bank_soal'
+                      ? 'border-sky-400 ring-2 ring-sky-500/30'
+                      : 'border-sky-200/75 hover:border-sky-300/90'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-sky-800 uppercase tracking-wider">
+                      Bank Soal &amp; Kisi
+                    </p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{kpiStats.totalSoal}</p>
+                    <p className="text-xs text-slate-600 mt-1 tabular-nums">
+                      {kpiStats.totalKisi} indikator kisi-kisi
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-800 mt-2">
+                      Buka Bank Soal <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-sky-200/60 shadow-2xs shrink-0">
+                    <FileSpreadsheet className="w-5 h-5 text-sky-700" />
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigateKpiCard('rekap')}
-            className={`group text-left bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 ${
-              activeTab === 'rekap' ? 'ring-2 ring-offset-2 ring-indigo-700' : ''
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-indigo-100 uppercase tracking-wider">
-                Hasil Evaluasi
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalHasil}</p>
-              <p className="text-xs text-indigo-50/90 mt-1 tabular-nums">
-                Rata-rata {kpiStats.avgScore} · {kpiStats.pendingUraian} menunggu uraian
-              </p>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
-                Lihat Rekap Nilai <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
-              <ClipboardCheck className="w-5 h-5 text-white" />
-            </span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigateKpiCard('rekap')}
+                  className={`group card-pastel-indigo text-left text-slate-900 rounded-2xl border p-4 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                    activeTab === 'rekap'
+                      ? 'border-indigo-400 ring-2 ring-indigo-500/30'
+                      : 'border-indigo-200/75 hover:border-indigo-300/90'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-indigo-800 uppercase tracking-wider">
+                      Hasil Evaluasi
+                    </p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{kpiStats.totalHasil}</p>
+                    <p className="text-xs text-slate-600 mt-1 tabular-nums">
+                      Rata-rata {kpiStats.avgScore} · {kpiStats.pendingUraian} menunggu uraian
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-800 mt-2">
+                      Lihat Rekap Nilai <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-indigo-200/60 shadow-2xs shrink-0">
+                    <ClipboardCheck className="w-5 h-5 text-indigo-700" />
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavigateKpiCard('gasing')}
-            className={`group text-left bg-gradient-to-br from-amber-600 to-orange-700 text-white rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 ${
-              activeTab === 'gasing' ? 'ring-2 ring-offset-2 ring-orange-700' : ''
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-amber-100 uppercase tracking-wider">
-                Matematika GASING
-              </p>
-              <p className="text-2xl font-bold tabular-nums mt-1">{kpiStats.totalGasingHasil}</p>
-              <p className="text-xs text-amber-50/95 mt-1 tabular-nums">
-                {kpiStats.pendingGasing} menunggu koreksi foto
-              </p>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/95 mt-2">
-                Koreksi Foto GASING <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/20 shrink-0">
-              <Sparkles className="w-5 h-5 text-white" />
-            </span>
-          </button>
-        </motion.section>
+                <button
+                  type="button"
+                  onClick={() => handleNavigateKpiCard('gasing')}
+                  className={`group card-pastel-amber text-left text-slate-900 rounded-2xl border p-4 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                    activeTab === 'gasing'
+                      ? 'border-amber-400 ring-2 ring-amber-500/30'
+                      : 'border-amber-200/75 hover:border-amber-300/90'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-amber-900 uppercase tracking-wider">
+                      Matematika GASING
+                    </p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{kpiStats.totalGasingHasil}</p>
+                    <p className="text-xs text-slate-600 mt-1 tabular-nums">
+                      {kpiStats.pendingGasing} menunggu koreksi foto
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 mt-2">
+                      Koreksi Foto GASING <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/85 ring-1 ring-amber-200/60 shadow-2xs shrink-0">
+                    <Sparkles className="w-5 h-5 text-amber-700" />
+                  </span>
+                </button>
+              </section>
 
         {/* Top Settings Control Strip */}
-        <section className="no-print bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
+        <section className="no-print bg-white border border-slate-200/70 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-5">
               <ToggleSwitch
@@ -1037,10 +1052,7 @@ export function GuruPanelView({
           </div>
 
         </section>
-          </>
-        )}
 
-        {activeMode === 'penilaian' && (
         <div ref={tabSectionRef} className="scroll-mt-28 space-y-5">
           <nav className="no-print flex items-center gap-1.5 overflow-x-auto pb-1">
             {tabs.map((t) => (
@@ -1048,10 +1060,10 @@ export function GuruPanelView({
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === t.id
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-2xs'
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 shadow-2xs'
                 }`}
               >
                 {t.label}
@@ -1059,81 +1071,93 @@ export function GuruPanelView({
             ))}
           </nav>
 
-          {/* Tab Viewports */}
-          {activeTab === 'rekap' && (
-            <GuruRekapTab
-              hasilUjian={db.HasilUjian}
-              bankSoal={db.BankSoal}
-              settings={settings}
-              connectionMode={connectionMode}
-              pengaturanRows={db.Pengaturan}
-              onSaveSignatories={(patch) => saveSettingsPartial(patch, 'Identitas Pengesahan')}
-              onDeleteHasil={handleDeleteHasilUjian}
-              onUpdateKoreksi={handleUpdateKoreksiUjian}
-              onPreviewDoc={setPreviewDocSpec}
-            />
-          )}
+          {/* Tab Viewports with smooth transition */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {activeTab === 'rekap' && (
+                <GuruRekapTab
+                  hasilUjian={db.HasilUjian}
+                  bankSoal={db.BankSoal}
+                  settings={settings}
+                  connectionMode={connectionMode}
+                  pengaturanRows={db.Pengaturan}
+                  onSaveSignatories={(patch) => saveSettingsPartial(patch, 'Identitas Pengesahan')}
+                  onDeleteHasil={handleDeleteHasilUjian}
+                  onUpdateKoreksi={handleUpdateKoreksiUjian}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'koreksi_uraian' && (
-          <GuruKoreksiUraianTab
-            hasilUjian={db.HasilUjian}
-            settings={settings}
-            onUpdateKoreksi={handleUpdateKoreksiUjian}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'koreksi_uraian' && (
+                <GuruKoreksiUraianTab
+                  hasilUjian={db.HasilUjian}
+                  settings={settings}
+                  onUpdateKoreksi={handleUpdateKoreksiUjian}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'gasing' && (
-          <GuruGasingTab
-            soalGasing={db.SoalGasing}
-            hasilGasing={db.HasilGasing}
-            settings={settings}
-            onSaveKoreksiGasing={handleSaveKoreksiGasing}
-            onSaveSoalGasingList={(next: SoalGasingRow[]) => replaceSheetHelper('SoalGasing', next)}
-            onSaveTokenGasing={async (tok) => {
-              await saveSettingsPartial({ token_gasing: tok }, 'Token GASING');
-            }}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'gasing' && (
+                <GuruGasingTab
+                  soalGasing={db.SoalGasing}
+                  hasilGasing={db.HasilGasing}
+                  settings={settings}
+                  onSaveKoreksiGasing={handleSaveKoreksiGasing}
+                  onSaveSoalGasingList={(next: SoalGasingRow[]) => replaceSheetHelper('SoalGasing', next)}
+                  onSaveTokenGasing={async (tok) => {
+                    await saveSettingsPartial({ token_gasing: tok }, 'Token GASING');
+                  }}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'analisis' && (
-          <GuruAnalisisTab
-            bankSoal={db.BankSoal}
-            hasilUjian={db.HasilUjian}
-            settings={settings}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'analisis' && (
+                <GuruAnalisisTab
+                  bankSoal={db.BankSoal}
+                  hasilUjian={db.HasilUjian}
+                  settings={settings}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'bank_soal' && (
-          <GuruBankSoalTab
-            bankSoal={db.BankSoal}
-            settings={settings}
-            onSaveList={(next: BankSoalRow[]) => replaceSheetHelper('BankSoal', next)}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'bank_soal' && (
+                <GuruBankSoalTab
+                  bankSoal={db.BankSoal}
+                  settings={settings}
+                  onSaveList={(next: BankSoalRow[]) => replaceSheetHelper('BankSoal', next)}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'materi' && (
-          <GuruMateriTab
-            materiList={db.Materi}
-            settings={settings}
-            onSaveList={(next: MateriRow[]) => replaceSheetHelper('Materi', next)}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'materi' && (
+                <GuruMateriTab
+                  materiList={db.Materi}
+                  settings={settings}
+                  onSaveList={(next: MateriRow[]) => replaceSheetHelper('Materi', next)}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
 
-        {activeTab === 'kisi_kisi' && (
-          <GuruKisiKisiTab
-            kisiKisi={db.KisiKisi}
-            settings={settings}
-            onSaveList={(next: KisiKisiRow[]) => replaceSheetHelper('KisiKisi', next)}
-            onPreviewDoc={setPreviewDocSpec}
-          />
-        )}
+              {activeTab === 'kisi_kisi' && (
+                <GuruKisiKisiTab
+                  kisiKisi={db.KisiKisi}
+                  settings={settings}
+                  onSaveList={(next: KisiKisiRow[]) => replaceSheetHelper('KisiKisi', next)}
+                  onPreviewDoc={setPreviewDocSpec}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       <BackToHomeBar onBack={onBack} maxWidthClass="max-w-7xl" />
@@ -1146,179 +1170,203 @@ export function GuruPanelView({
       />
 
       {/* Change PIN Modal */}
-      {showPinModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleChangePin}
-            className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+      <AnimatePresence>
+        {showPinModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Ubah PIN Panel Guru</h3>
-              <button
-                type="button"
-                onClick={() => setShowPinModal(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">PIN Lama</label>
-              <input
-                type="password"
-                required
-                value={oldPin}
-                onChange={(e) => setOldPin(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">PIN Baru</label>
-              <input
-                type="password"
-                required
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Konfirmasi PIN Baru
-              </label>
-              <input
-                type="password"
-                required
-                value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
-              />
-            </div>
-            {pinModalErr && <p className="text-xs text-red-600">{pinModalErr}</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowPinModal(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
-              >
-                Simpan PIN Baru
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              onSubmit={handleChangePin}
+              className="bg-white border border-slate-200/80 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">Ubah PIN Panel Guru</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowPinModal(false)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">PIN Lama</label>
+                <input
+                  type="password"
+                  required
+                  value={oldPin}
+                  onChange={(e) => setOldPin(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">PIN Baru</label>
+                <input
+                  type="password"
+                  required
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Konfirmasi PIN Baru
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                />
+              </div>
+              {pinModalErr && <p className="text-xs text-red-600">{pinModalErr}</p>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPinModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  Simpan PIN Baru
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Layered PIN Delete All Data Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleConfirmLayeredDelete}
-            className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+      <AnimatePresence>
+        {showDeleteModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-red-700">
-                <ShieldAlert className="w-5 h-5" />
-                <h3 className="text-base font-bold">
-                  Hapus Dataset ({deleteStep === 1 ? 'Tahap 1/2' : 'Konfirmasi Akhir 2/2'})
-                </h3>
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              onSubmit={handleConfirmLayeredDelete}
+              className="bg-white border border-slate-200/80 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-red-700">
+                  <ShieldAlert className="w-5 h-5" />
+                  <h3 className="text-base font-bold">
+                    Hapus Dataset ({deleteStep === 1 ? 'Tahap 1/2' : 'Konfirmasi Akhir 2/2'})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {deleteStep === 1 ? (
-              <>
-                <p className="text-xs text-slate-600">
-                  Pilih dataset Spreadsheet yang ingin dikosongkan. Header kolom akan tetap dipertahankan.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'HasilUjian', label: 'HasilUjian' },
-                    { id: 'HasilGasing', label: 'HasilGasing' },
-                    { id: 'BankSoal', label: 'BankSoal' },
-                    { id: 'Materi', label: 'Materi' },
-                    { id: 'KisiKisi', label: 'KisiKisi' },
-                    { id: 'SoalGasing', label: 'SoalGasing' },
-                  ].map((item) => (
-                    <label
-                      key={item.id}
-                      className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={deleteTargets.includes(item.id)}
-                        onChange={() => toggleDeleteTarget(item.id)}
-                      />
-                      <span>{item.label}</span>
+              {deleteStep === 1 ? (
+                <>
+                  <p className="text-xs text-slate-600">
+                    Pilih dataset Spreadsheet yang ingin dikosongkan. Header kolom akan tetap dipertahankan.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'HasilUjian', label: 'HasilUjian' },
+                      { id: 'HasilGasing', label: 'HasilGasing' },
+                      { id: 'BankSoal', label: 'BankSoal' },
+                      { id: 'Materi', label: 'Materi' },
+                      { id: 'KisiKisi', label: 'KisiKisi' },
+                      { id: 'SoalGasing', label: 'SoalGasing' },
+                    ].map((item) => (
+                      <label
+                        key={item.id}
+                        className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={deleteTargets.includes(item.id)}
+                          onChange={() => toggleDeleteTarget(item.id)}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Masukkan PIN Panel Guru (Tahap 1)
                     </label>
-                  ))}
-                </div>
+                    <input
+                      type="password"
+                      required
+                      value={deletePin1}
+                      onChange={(e) => setDeletePin1(e.target.value)}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                    Dataset berikut akan dikosongkan secara permanen:{' '}
+                    <strong>{deleteTargets.join(', ')}</strong>. Tindakan ini tidak dapat dibatalkan.
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Masukkan Ulang PIN Panel Guru (Konfirmasi Akhir)
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={deletePin2}
+                      onChange={(e) => setDeletePin2(e.target.value)}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
+                    />
+                  </div>
+                </>
+              )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Masukkan PIN Panel Guru (Tahap 1)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={deletePin1}
-                    onChange={(e) => setDeletePin1(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
-                  Dataset berikut akan dikosongkan secara permanen:{' '}
-                  <strong>{deleteTargets.join(', ')}</strong>. Tindakan ini tidak dapat dibatalkan.
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Masukkan Ulang PIN Panel Guru (Konfirmasi Akhir)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={deletePin2}
-                    onChange={(e) => setDeletePin2(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 font-mono-tabular"
-                  />
-                </div>
-              </>
-            )}
+              {deleteErr && <p className="text-xs text-red-600 font-medium">{deleteErr}</p>}
 
-            {deleteErr && <p className="text-xs text-red-600 font-medium">{deleteErr}</p>}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer"
-              >
-                {deleteStep === 1 ? 'Lanjut Konfirmasi' : 'Hapus Dataset Terpilih'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer"
+                >
+                  {deleteStep === 1 ? 'Lanjut Konfirmasi' : 'Hapus Dataset Terpilih'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <PortalFooter hasFloatingBackBar />
     </div>

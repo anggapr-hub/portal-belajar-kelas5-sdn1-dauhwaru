@@ -178,6 +178,8 @@ export interface StudentIdentity {
 export interface GuruAdminDocItem {
   id: string;
   judul: string;
+  tahun_pelajaran?: string;
+  semester?: string;
   kategori: string;
   url_drive: string;
   catatan: string;

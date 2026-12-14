@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Camera,
   CheckCircle2,
@@ -841,85 +842,95 @@ export function GasingView({
       </main>
 
       {/* Enlarged Photo / Annotated Correction Inspection Modal */}
-      {inspectedPhoto && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setInspectedPhoto(null)}
-        >
-          <div
-            className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {inspectedPhoto && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setInspectedPhoto(null)}
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-xs text-slate-500">{inspectedPhoto.title}</div>
-                <h3 className="text-base font-bold text-slate-900 truncate">
-                  {inspectedPhoto.compositeSrc || inspectedPhoto.overlaySrc
-                    ? `Hasil Koreksi Guru — ${inspectedPhoto.namaSiswa}`
-                    : `Foto Pekerjaan — ${inspectedPhoto.namaSiswa}`}
-                </h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {inspectedPhoto.correctedDriveUrl && (
-                  <a
-                    href={inspectedPhoto.correctedDriveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="bg-white border border-slate-200/80 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs text-slate-500">{inspectedPhoto.title}</div>
+                  <h3 className="text-base font-bold text-slate-900 truncate">
+                    {inspectedPhoto.compositeSrc || inspectedPhoto.overlaySrc
+                      ? `Hasil Koreksi Guru — ${inspectedPhoto.namaSiswa}`
+                      : `Foto Pekerjaan — ${inspectedPhoto.namaSiswa}`}
+                  </h3>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {inspectedPhoto.correctedDriveUrl && (
+                    <a
+                      href={inspectedPhoto.correctedDriveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap"
+                    >
+                      Buka Hasil Koreksi <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  {inspectedPhoto.driveUrl && (
+                    <a
+                      href={inspectedPhoto.driveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-sky-700 hover:bg-sky-50 whitespace-nowrap"
+                    >
+                      {inspectedPhoto.correctedDriveUrl ? 'Buka Foto Asli' : 'Buka Gambar Penuh'}{' '}
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setInspectedPhoto(null)}
+                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                    aria-label="Tutup pratinjau"
                   >
-                    Buka Hasil Koreksi <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {inspectedPhoto.driveUrl && (
-                  <a
-                    href={inspectedPhoto.driveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-sky-700 hover:bg-sky-50 whitespace-nowrap"
-                  >
-                    {inspectedPhoto.correctedDriveUrl ? 'Buka Foto Asli' : 'Buka Gambar Penuh'}{' '}
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setInspectedPhoto(null)}
-                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                  aria-label="Tutup pratinjau"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="p-4 bg-slate-100 flex items-center justify-center overflow-auto flex-1">
-              <div className="relative inline-block max-w-full bg-white rounded-xl border border-slate-200 overflow-hidden">
-                {inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc ? (
-                  <img
-                    src={inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc}
-                    alt={`Hasil pekerjaan ${inspectedPhoto.namaSiswa}`}
-                    referrerPolicy="no-referrer"
-                    className="block max-w-full max-h-[72vh] w-auto h-auto object-contain"
-                  />
-                ) : (
-                  <div className="w-[min(80vw,560px)] h-80 flex items-center justify-center text-sm text-slate-500">
-                    Lembar Coretan Koreksi Guru
-                  </div>
-                )}
-                {!inspectedPhoto.compositeSrc && inspectedPhoto.overlaySrc && (
-                  <img
-                    src={inspectedPhoto.overlaySrc}
-                    alt="Coretan koreksi guru"
-                    className="absolute inset-0 w-full h-full pointer-events-none select-none"
-                  />
-                )}
+              <div className="p-4 bg-slate-100 flex items-center justify-center overflow-auto flex-1">
+                <div className="relative inline-block max-w-full bg-white rounded-xl border border-slate-200 overflow-hidden">
+                  {inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc ? (
+                    <img
+                      src={inspectedPhoto.compositeSrc || inspectedPhoto.originalSrc}
+                      alt={`Hasil pekerjaan ${inspectedPhoto.namaSiswa}`}
+                      referrerPolicy="no-referrer"
+                      className="block max-w-full max-h-[72vh] w-auto h-auto object-contain"
+                    />
+                  ) : (
+                    <div className="w-[min(80vw,560px)] h-80 flex items-center justify-center text-sm text-slate-500">
+                      Lembar Coretan Koreksi Guru
+                    </div>
+                  )}
+                  {!inspectedPhoto.compositeSrc && inspectedPhoto.overlaySrc && (
+                    <img
+                      src={inspectedPhoto.overlaySrc}
+                      alt="Coretan koreksi guru"
+                      className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <BackToHomeBar onBack={onBack} maxWidthClass="max-w-6xl" />
 

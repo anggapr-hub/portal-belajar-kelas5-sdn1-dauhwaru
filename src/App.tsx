@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ActiveView,
   ConnectionMode,
@@ -20,6 +21,10 @@ import { GasingView } from './components/GasingView';
 import { GuruPanelView } from './components/GuruPanelView';
 
 const AUTO_SYNC_INTERVAL_MS = 15000;
+const VIEW_TRANSITION = {
+  duration: 0.28,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('welcome');
@@ -80,6 +85,10 @@ export default function App() {
     };
   }, [isExamRunning, loadData]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeView]);
+
   const settings = useMemo(() => extractSettings(db.Pengaturan), [db.Pengaturan]);
 
   const handleAppendHasilUjian = useCallback((row: HasilUjianRow) => {
@@ -96,81 +105,98 @@ export default function App() {
     }));
   }, []);
 
-  if (activeView === 'materi') {
-    return (
-      <MateriView
-        materiList={db.Materi}
-        onBack={() => setActiveView('welcome')}
-        connectionMode={connectionMode}
-        isRefreshing={isRefreshing}
-        onRefresh={() => loadData(false)}
-        errorMessage={errorMessage}
-        lastSyncedAt={lastSyncedAt}
-      />
-    );
-  }
+  const renderActiveView = () => {
+    if (activeView === 'materi') {
+      return (
+        <MateriView
+          materiList={db.Materi}
+          onBack={() => setActiveView('welcome')}
+          connectionMode={connectionMode}
+          isRefreshing={isRefreshing}
+          onRefresh={() => loadData(false)}
+          errorMessage={errorMessage}
+          lastSyncedAt={lastSyncedAt}
+        />
+      );
+    }
 
-  if (activeView === 'evaluasi') {
-    return (
-      <EvaluasiView
-        bankSoal={db.BankSoal}
-        hasilUjian={db.HasilUjian}
-        dataSiswa={db.DataSiswa}
-        settings={settings}
-        connectionMode={connectionMode}
-        isRefreshing={isRefreshing}
-        onRefresh={() => loadData(false)}
-        onBack={() => setActiveView('welcome')}
-        onAppendHasilUjian={handleAppendHasilUjian}
-        onExamRunningChange={setIsExamRunning}
-        errorMessage={errorMessage}
-        lastSyncedAt={lastSyncedAt}
-      />
-    );
-  }
+    if (activeView === 'evaluasi') {
+      return (
+        <EvaluasiView
+          bankSoal={db.BankSoal}
+          hasilUjian={db.HasilUjian}
+          dataSiswa={db.DataSiswa}
+          settings={settings}
+          connectionMode={connectionMode}
+          isRefreshing={isRefreshing}
+          onRefresh={() => loadData(false)}
+          onBack={() => setActiveView('welcome')}
+          onAppendHasilUjian={handleAppendHasilUjian}
+          onExamRunningChange={setIsExamRunning}
+          errorMessage={errorMessage}
+          lastSyncedAt={lastSyncedAt}
+        />
+      );
+    }
 
-  if (activeView === 'gasing') {
-    return (
-      <GasingView
-        soalGasing={db.SoalGasing}
-        hasilGasing={db.HasilGasing}
-        dataSiswa={db.DataSiswa}
-        settings={settings}
-        connectionMode={connectionMode}
-        isRefreshing={isRefreshing}
-        onRefresh={() => loadData(false)}
-        onBack={() => setActiveView('welcome')}
-        onAppendHasilGasing={handleAppendHasilGasing}
-        errorMessage={errorMessage}
-        lastSyncedAt={lastSyncedAt}
-      />
-    );
-  }
+    if (activeView === 'gasing') {
+      return (
+        <GasingView
+          soalGasing={db.SoalGasing}
+          hasilGasing={db.HasilGasing}
+          dataSiswa={db.DataSiswa}
+          settings={settings}
+          connectionMode={connectionMode}
+          isRefreshing={isRefreshing}
+          onRefresh={() => loadData(false)}
+          onBack={() => setActiveView('welcome')}
+          onAppendHasilGasing={handleAppendHasilGasing}
+          errorMessage={errorMessage}
+          lastSyncedAt={lastSyncedAt}
+        />
+      );
+    }
 
-  if (activeView === 'guru') {
+    if (activeView === 'guru') {
+      return (
+        <GuruPanelView
+          db={db}
+          settings={settings}
+          connectionMode={connectionMode}
+          isRefreshing={isRefreshing}
+          onRefresh={() => loadData(false)}
+          onBack={() => setActiveView('welcome')}
+          onUpdateDb={setDb}
+          errorMessage={errorMessage}
+          lastSyncedAt={lastSyncedAt}
+        />
+      );
+    }
+
     return (
-      <GuruPanelView
-        db={db}
-        settings={settings}
+      <WelcomeView
+        onNavigate={setActiveView}
         connectionMode={connectionMode}
         isRefreshing={isRefreshing}
         onRefresh={() => loadData(false)}
-        onBack={() => setActiveView('welcome')}
-        onUpdateDb={setDb}
         errorMessage={errorMessage}
         lastSyncedAt={lastSyncedAt}
       />
     );
-  }
+  };
 
   return (
-    <WelcomeView
-      onNavigate={setActiveView}
-      connectionMode={connectionMode}
-      isRefreshing={isRefreshing}
-      onRefresh={() => loadData(false)}
-      errorMessage={errorMessage}
-      lastSyncedAt={lastSyncedAt}
-    />
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={activeView}
+        initial={{ opacity: 0, y: 10, scale: 0.994 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -6, scale: 0.996 }}
+        transition={VIEW_TRANSITION}
+        className="min-h-screen"
+      >
+        {renderActiveView()}
+      </motion.div>
+    </AnimatePresence>
   );
 }

@@ -140,9 +140,9 @@ export function StudentSubHeader({
   lastSyncedAt?: Date | null;
 }) {
   return (
-    <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <header className="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/60 shadow-2xs">
       {/* Top Utility Bar: Sync Status (without top Back button) */}
-      <div className="bg-slate-50/90 border-b border-slate-200/70">
+      <div className="bg-slate-50/70 border-b border-slate-200/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5">
           <span className="text-xs font-medium text-slate-500">
             SD Negeri 1 Dauh Waru · Kelas 5
@@ -183,9 +183,9 @@ export function BackToHomeBar({
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-slate-900/95 backdrop-blur-md text-white hover:bg-slate-900 hover:-translate-y-0.5 active:scale-[0.98] text-xs font-semibold shadow-lg shadow-slate-900/20 ring-1 ring-white/15 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap"
+          className="pointer-events-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-white/95 backdrop-blur-md text-slate-800 border border-slate-200/80 hover:bg-slate-50 hover:border-slate-300 hover:-translate-y-0.5 active:scale-[0.98] text-xs font-semibold shadow-md shadow-slate-900/10 transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 whitespace-nowrap"
         >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <ArrowLeft className="w-4 h-4 shrink-0 text-slate-600" />
           <span>Kembali ke Halaman Utama</span>
         </button>
       </div>

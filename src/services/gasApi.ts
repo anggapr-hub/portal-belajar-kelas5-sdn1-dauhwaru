@@ -468,6 +468,9 @@ function normalizeAdministrasiGuru(rows: unknown[]): GuruAdminDocItem[] {
     .map((r: any, idx: number) => ({
       id: toStr(r?.ID ?? r?.id ?? r?.id_dokumen).trim() || `adm-sheet-${idx + 1}`,
       judul: toStr(r?.Judul_Dokumen ?? r?.judul_dokumen ?? r?.judul).trim(),
+      tahun_pelajaran:
+        toStr(r?.Tahun_Pelajaran ?? r?.tahun_pelajaran ?? r?.tahunPelajaran).trim() || '2026/2027',
+      semester: toStr(r?.Semester ?? r?.semester).trim() || 'Semester 1',
       kategori: toStr(r?.Kategori ?? r?.kategori).trim() || 'Lainnya',
       url_drive: toStr(r?.URL_Drive ?? r?.url_drive ?? r?.url).trim(),
       catatan: toStr(r?.Catatan ?? r?.catatan).trim(),
@@ -757,6 +760,8 @@ export function loadGuruAdminDocs(): import('../types/portal').GuruAdminDocItem[
       .map((item) => ({
         id: toStr(item.id) || `doc-${Date.now()}`,
         judul: toStr(item.judul),
+        tahun_pelajaran: toStr(item.tahun_pelajaran).trim() || '2026/2027',
+        semester: toStr(item.semester).trim() || 'Semester 1',
         kategori: toStr(item.kategori) || 'Lainnya',
         url_drive: toStr(item.url_drive),
         catatan: toStr(item.catatan),

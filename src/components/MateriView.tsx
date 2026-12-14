@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   ExternalLink,
@@ -293,88 +293,102 @@ export function MateriView({
       </main>
 
       {/* Material Detail Modal */}
-      {selectedMateri && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                  <span className="font-medium text-emerald-700">{selectedMateri.mapel}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedMateri.semester || 'Umum'}</span>
-                  {selectedMateri.id_materi && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-tabular">{selectedMateri.id_materi}</span>
-                    </>
-                  )}
+      <AnimatePresence>
+        {selectedMateri && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setSelectedMateri(null)}
+            className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border border-slate-200/80 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl"
+            >
+              <div className="px-6 py-4 border-b border-slate-200/70 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
+                    <span className="font-medium text-emerald-700">{selectedMateri.mapel}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedMateri.semester || 'Umum'}</span>
+                    {selectedMateri.id_materi && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-tabular">{selectedMateri.id_materi}</span>
+                      </>
+                    )}
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-900">{selectedMateri.judul}</h2>
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">{selectedMateri.judul}</h2>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMateri(null)}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                  aria-label="Tutup materi"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedMateri(null)}
-                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
-                aria-label="Tutup materi"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="p-6 overflow-y-auto space-y-6">
-              {selectedMateri.ringkasan && (
-                <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
-                  <div className="text-xs font-bold text-emerald-800 mb-1">Ringkasan Materi</div>
-                  <p className="text-sm text-slate-700 leading-relaxed">{selectedMateri.ringkasan}</p>
-                </div>
-              )}
-
-              {selectedMateri.isi_materi && (
-                <div className="prose prose-slate max-w-none">
-                  <div className="text-xs font-bold text-slate-500 mb-2">Isi Materi</div>
-                  <div className="text-base text-slate-800 leading-relaxed whitespace-pre-line">
-                    {selectedMateri.isi_materi}
+              <div className="p-6 overflow-y-auto space-y-6">
+                {selectedMateri.ringkasan && (
+                  <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                    <div className="text-xs font-bold text-emerald-800 mb-1">Ringkasan Materi</div>
+                    <p className="text-sm text-slate-700 leading-relaxed">{selectedMateri.ringkasan}</p>
                   </div>
-                </div>
-              )}
+                )}
 
-              {(() => {
-                const links = extractUrlsFromText(
-                  selectedMateri.isi_materi,
-                  selectedMateri.link_materi
-                );
-                if (links.length === 0) return null;
-                return (
-                  <div className="space-y-4 pt-2 border-t border-slate-200">
-                    <div className="text-sm font-bold text-slate-900">
-                      Video, Dokumen &amp; Tautan Terkait
-                    </div>
-                    <div className="space-y-4">
-                      {links.map((url) => (
-                        <MediaLinkRenderer key={url} url={url} />
-                      ))}
+                {selectedMateri.isi_materi && (
+                  <div className="prose prose-slate max-w-none">
+                    <div className="text-xs font-bold text-slate-500 mb-2">Isi Materi</div>
+                    <div className="text-base text-slate-800 leading-relaxed whitespace-pre-line">
+                      {selectedMateri.isi_materi}
                     </div>
                   </div>
-                );
-              })()}
-            </div>
+                )}
 
-            <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedMateri(null)}
-                className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                {(() => {
+                  const links = extractUrlsFromText(
+                    selectedMateri.isi_materi,
+                    selectedMateri.link_materi
+                  );
+                  if (links.length === 0) return null;
+                  return (
+                    <div className="space-y-4 pt-2 border-t border-slate-200/70">
+                      <div className="text-sm font-bold text-slate-900">
+                        Video, Dokumen &amp; Tautan Terkait
+                      </div>
+                      <div className="space-y-4">
+                        {links.map((url) => (
+                          <MediaLinkRenderer key={url} url={url} />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="px-6 py-3.5 border-t border-slate-200/70 bg-slate-50 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMateri(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium hover:bg-slate-900 transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <BackToHomeBar onBack={onBack} maxWidthClass="max-w-7xl" />
 
