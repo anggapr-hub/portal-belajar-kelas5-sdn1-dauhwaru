@@ -29,6 +29,7 @@ import {
 import {
   clearSoalGasingLocalState,
   getAdminDocsPin,
+  getGasUrl,
   getHasilRowKey,
   markHasilRowsDeleted,
   markSoalGasingDeletedLocal,
@@ -538,15 +539,23 @@ export function GuruPanelView({
   const handleSaveSoalGasing = async (
     nextList: SoalGasingRow[],
     touchedItem?: SoalGasingRow,
-    isNew?: boolean
+    isNew?: boolean,
+    originalId?: string
   ): Promise<{ ok: boolean; message: string }> => {
-    saveSoalGasingLocalState(nextList, touchedItem);
+    const canSyncRemote = connectionMode === 'live' || Boolean(getGasUrl());
+    saveSoalGasingLocalState(nextList, touchedItem, {
+      savedToServer: false,
+      originalId,
+    });
     onUpdateDb((prev) => ({ ...prev, SoalGasing: nextList }));
 
     const payload: Record<string, unknown> = touchedItem
       ? {
           id_soal: touchedItem.id_soal,
           id: touchedItem.id_soal,
+          ID: touchedItem.id_soal,
+          original_id_soal: originalId || touchedItem.id_soal,
+          original_id: originalId || touchedItem.id_soal,
           judul_latihan: touchedItem.judul_latihan,
           judul_soal: touchedItem.judul_latihan,
           judul: touchedItem.judul_latihan,
@@ -566,10 +575,10 @@ export function GuruPanelView({
     let res = await postGasAction(
       touchedItem ? 'saveSoalGasing' : 'replaceSheet',
       payload,
-      connectionMode === 'live'
+      canSyncRemote
     );
 
-    if (connectionMode === 'live' && touchedItem && !res.ok) {
+    if (canSyncRemote && touchedItem && !res.ok) {
       const fallbackRes = await postGasAction(
         'replaceSheet',
         { sheetName: 'SoalGasing', rows: nextList },
@@ -580,11 +589,20 @@ export function GuruPanelView({
       }
     }
 
+    if (touchedItem) {
+      saveSoalGasingLocalState(nextList, touchedItem, {
+        savedToServer: res.ok && canSyncRemote,
+        originalId,
+      });
+    }
+
     const msg = res.ok
-      ? connectionMode === 'live'
-        ? 'Soal GASING berhasil disimpan ke server dan tersimpan aman.'
+      ? canSyncRemote
+        ? isNew
+          ? `Soal ${touchedItem?.id_soal || 'GASING'} berhasil ditambahkan dan tersimpan ke server.`
+          : `Perubahan soal ${touchedItem?.id_soal || 'GASING'} berhasil disimpan ke server.`
         : 'Soal GASING disimpan di mode demo/lokal.'
-      : `${res.message || 'Gagal menyimpan soal GASING ke server.'} Soal tetap dipertahankan di penyimpanan lokal browser.`;
+      : `${res.message || 'Gagal menyimpan soal GASING ke server.'} Perubahan tetap dipertahankan di penyimpanan lokal browser.`;
 
     flashToast(msg);
     return { ok: res.ok, message: msg };
@@ -594,16 +612,17 @@ export function GuruPanelView({
     idSoal: string,
     nextList: SoalGasingRow[]
   ): Promise<{ ok: boolean; message: string }> => {
+    const canSyncRemote = connectionMode === 'live' || Boolean(getGasUrl());
     markSoalGasingDeletedLocal(idSoal, nextList);
     onUpdateDb((prev) => ({ ...prev, SoalGasing: nextList }));
 
     let res = await postGasAction(
       'deleteSoalGasing',
-      { id_soal: idSoal, id: idSoal, rows: nextList },
-      connectionMode === 'live'
+      { id_soal: idSoal, id: idSoal, ID: idSoal, rows: nextList },
+      canSyncRemote
     );
 
-    if (connectionMode === 'live' && !res.ok) {
+    if (canSyncRemote && !res.ok) {
       const fallbackRes = await postGasAction(
         'replaceSheet',
         { sheetName: 'SoalGasing', rows: nextList },

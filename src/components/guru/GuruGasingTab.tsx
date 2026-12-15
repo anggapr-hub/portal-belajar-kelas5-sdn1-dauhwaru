@@ -18,7 +18,7 @@ import {
   HasilGasingRow,
   SoalGasingRow,
 } from '../../types/portal';
-import { getSavedGasingAnnotation } from '../../services/gasApi';
+import { getSavedGasingAnnotation, isSoalGasingActive } from '../../services/gasApi';
 import { DocReportSpec, buildGasingDocSpec } from '../../utils/docExport';
 import {
   downloadTextFile,
@@ -41,7 +41,8 @@ interface GuruGasingTabProps {
   onSaveSoalGasing: (
     nextList: SoalGasingRow[],
     touchedItem?: SoalGasingRow,
-    isNew?: boolean
+    isNew?: boolean,
+    originalId?: string
   ) => Promise<{ ok: boolean; message: string }>;
   onDeleteSoalGasing: (
     idSoal: string,
@@ -156,12 +157,14 @@ export function GuruGasingTab({
   };
 
   const handleToggleStatusSoal = async (soal: SoalGasingRow) => {
-    const nextStatus = soal.status_aktif.toUpperCase() === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const nextStatus = isSoalGasingActive(soal.status_aktif) ? 'NONAKTIF' : 'AKTIF';
     const updatedItem: SoalGasingRow = { ...soal, status_aktif: nextStatus };
     const nextList = soalGasing.map((s) =>
-      s.id_soal === soal.id_soal ? updatedItem : s
+      s.id_soal.trim().toLowerCase() === soal.id_soal.trim().toLowerCase()
+        ? updatedItem
+        : s
     );
-    const res = await onSaveSoalGasing(nextList, updatedItem, false);
+    const res = await onSaveSoalGasing(nextList, updatedItem, false, soal.id_soal);
     setKelolaNotice({
       type: res.ok ? 'success' : 'error',
       text: res.message,
@@ -213,6 +216,15 @@ export function GuruGasingTab({
     };
 
     const matchTargetId = (editingOriginalId || cleanId).trim().toLowerCase();
+    if (
+      !isNewSoal &&
+      cleanId.toLowerCase() !== matchTargetId &&
+      soalGasing.some((s) => s.id_soal.trim().toLowerCase() === cleanId.toLowerCase())
+    ) {
+      setSoalFormError(`ID Soal "${cleanId}" sudah digunakan soal lain.`);
+      return;
+    }
+
     const nextList: SoalGasingRow[] = isNewSoal
       ? [...soalGasing, cleanItem]
       : soalGasing.map((s) =>
@@ -222,7 +234,12 @@ export function GuruGasingTab({
     setSoalFormError('');
     setIsSavingSoal(true);
     try {
-      const res = await onSaveSoalGasing(nextList, cleanItem, isNewSoal);
+      const res = await onSaveSoalGasing(
+        nextList,
+        cleanItem,
+        isNewSoal,
+        isNewSoal ? undefined : editingOriginalId || cleanId
+      );
       setKelolaNotice({
         type: res.ok ? 'success' : 'error',
         text: res.message,
@@ -706,12 +723,12 @@ export function GuruGasingTab({
                           type="button"
                           onClick={() => handleToggleStatusSoal(s)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                            s.status_aktif.toUpperCase() === 'AKTIF'
+                            isSoalGasingActive(s.status_aktif)
                               ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                               : 'bg-slate-100 border-slate-200 text-slate-600'
                           }`}
                         >
-                          {s.status_aktif}
+                          {isSoalGasingActive(s.status_aktif) ? 'AKTIF' : 'NONAKTIF'}
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">

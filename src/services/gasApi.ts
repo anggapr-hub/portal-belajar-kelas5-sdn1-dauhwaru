@@ -214,10 +214,43 @@ function normalizePengaturan(rows: unknown[]): PengaturanRow[] {
   }));
 }
 
-const SOAL_GASING_STORAGE_KEY = 'sdn1_dauhwaru_soal_gasing_v1';
+export const SOAL_GASING_STORAGE_KEY = 'sdn1_dauhwaru_soal_gasing_v1';
 const SOAL_GASING_OVERRIDES_KEY = 'sdn1_dauhwaru_soal_gasing_overrides_v1';
 const SOAL_GASING_DELETED_KEY = 'sdn1_dauhwaru_soal_gasing_deleted_v1';
-const SOAL_GASING_OVERRIDE_TTL_MS = 5 * 60 * 1000;
+const SOAL_GASING_SYNCED_TTL_MS = 30 * 60 * 1000;
+const SOAL_GASING_UNSYNCED_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function isSoalGasingActive(status: unknown): boolean {
+  const s = String(status ?? '').trim().toUpperCase();
+  if (!s) return true;
+  if (
+    s === 'NONAKTIF' ||
+    s === 'NON-AKTIF' ||
+    s === 'NON AKTIF' ||
+    s === 'TIDAK AKTIF' ||
+    s === 'INACTIVE' ||
+    s === 'FALSE' ||
+    s === 'NO' ||
+    s === 'TIDAK' ||
+    s === '0' ||
+    s === 'OFF' ||
+    s === 'ARSIP' ||
+    s === 'SEMBUNYI'
+  ) {
+    return false;
+  }
+  return (
+    s === 'AKTIF' ||
+    s === 'ACTIVE' ||
+    s === 'TRUE' ||
+    s === 'YA' ||
+    s === 'YES' ||
+    s === '1' ||
+    s === 'ON' ||
+    s === 'TAMPIL' ||
+    s.includes('AKTIF')
+  );
+}
 
 function normSoalId(id: string): string {
   return String(id || '').trim().toLowerCase();
@@ -251,6 +284,10 @@ function normalizeSoalGasingRow(r: any, idx = 0): SoalGasingRow | null {
 
   if (!idSoal && !judulLatihan && !pertanyaan) return null;
 
+  const rawStatus = toStr(
+    r?.status_aktif ?? r?.status ?? r?.Status_Aktif ?? r?.Status ?? r?.aktif
+  ).trim();
+
   return {
     id_soal: idSoal || `GASING-${String(idx + 1).padStart(2, '0')}`,
     judul_latihan: judulLatihan,
@@ -259,10 +296,7 @@ function normalizeSoalGasingRow(r: any, idx = 0): SoalGasingRow | null {
       r?.gambar_soal ?? r?.gambar ?? r?.url_gambar ?? r?.image_url
     ).trim(),
     bobot: toNum(r?.bobot ?? r?.Bobot ?? r?.skor_maks ?? r?.poin, 100),
-    status_aktif: (
-      toStr(r?.status_aktif ?? r?.status ?? r?.Status_Aktif ?? r?.Status).trim() ||
-      'AKTIF'
-    ).toUpperCase(),
+    status_aktif: rawStatus ? (isSoalGasingActive(rawStatus) ? 'AKTIF' : 'NONAKTIF') : 'AKTIF',
   };
 }
 
@@ -309,6 +343,8 @@ function setDeletedSoalGasingIds(ids: Set<string>): void {
 interface SoalGasingOverrideEntry {
   item: SoalGasingRow;
   updatedAt: number;
+  savedToServer?: boolean;
+  originalId?: string;
 }
 
 function getSoalGasingOverrides(): Record<string, SoalGasingOverrideEntry> {
@@ -332,7 +368,8 @@ function setSoalGasingOverrides(map: Record<string, SoalGasingOverrideEntry>): v
 
 export function saveSoalGasingLocalState(
   nextList: SoalGasingRow[],
-  touchedItem?: SoalGasingRow
+  touchedItem?: SoalGasingRow,
+  options?: { savedToServer?: boolean; originalId?: string }
 ): void {
   try {
     localStorage.setItem(SOAL_GASING_STORAGE_KEY, JSON.stringify(nextList));
@@ -342,6 +379,19 @@ export function saveSoalGasingLocalState(
 
   if (touchedItem) {
     const idKey = normSoalId(touchedItem.id_soal);
+    const origKey = normSoalId(options?.originalId || '');
+    if (origKey && idKey && origKey !== idKey) {
+      const deleted = getDeletedSoalGasingIds();
+      deleted.add(origKey);
+      setDeletedSoalGasingIds(deleted);
+
+      const overrides = getSoalGasingOverrides();
+      if (overrides[origKey]) {
+        delete overrides[origKey];
+        setSoalGasingOverrides(overrides);
+      }
+    }
+
     if (idKey) {
       const deleted = getDeletedSoalGasingIds();
       if (deleted.has(idKey)) {
@@ -349,7 +399,16 @@ export function saveSoalGasingLocalState(
         setDeletedSoalGasingIds(deleted);
       }
       const overrides = getSoalGasingOverrides();
-      overrides[idKey] = { item: touchedItem, updatedAt: Date.now() };
+      const prevEntry = overrides[idKey];
+      overrides[idKey] = {
+        item: touchedItem,
+        updatedAt: Date.now(),
+        savedToServer:
+          options?.savedToServer !== undefined
+            ? options.savedToServer
+            : prevEntry?.savedToServer ?? false,
+        originalId: options?.originalId || prevEntry?.originalId,
+      };
       setSoalGasingOverrides(overrides);
     }
   }
@@ -443,7 +502,11 @@ export function mergeSoalGasingLists(
 
     let resolved = srv;
     if (override) {
-      const isFresh = now - override.updatedAt < SOAL_GASING_OVERRIDE_TTL_MS;
+      const ttl =
+        override.savedToServer === false
+          ? SOAL_GASING_UNSYNCED_TTL_MS
+          : SOAL_GASING_SYNCED_TTL_MS;
+      const isFresh = now - override.updatedAt < ttl;
       if (soalMatchesServer(srv, override.item)) {
         delete overrides[idKey];
         overridesDirty = true;
@@ -789,10 +852,13 @@ export async function fetchAllPortalData(): Promise<{
 
     const rawSoalGasing =
       payload.SoalGasing ??
-      payload.Soal_Gasing ??
       payload.soal_gasing ??
+      payload.Soal_Gasing ??
+      payload.SOAL_GASING ??
       payload.soalGasing ??
       payload.gasing_soal ??
+      json?.soal_gasing ??
+      json?.SoalGasing ??
       [];
     const serverSoalGasing = normalizeSoalGasing(rawSoalGasing);
     const mergedSoalGasing = mergeSoalGasingLists(serverSoalGasing, loadLocalSoalGasing());

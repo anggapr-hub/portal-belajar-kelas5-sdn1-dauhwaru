@@ -14,6 +14,7 @@ import {
 } from './types/portal';
 import { FALLBACK_PORTAL_DATA } from './data/fallbackData';
 import {
+  SOAL_GASING_STORAGE_KEY,
   extractSettings,
   fetchAllPortalData,
   loadLocalSoalGasing,
@@ -90,12 +91,23 @@ export default function App() {
       }
     };
 
+    const handleStorageChange = (ev: StorageEvent) => {
+      if (ev.key === SOAL_GASING_STORAGE_KEY) {
+        setDb((prev) => ({
+          ...prev,
+          SoalGasing: mergeSoalGasingLists(prev.SoalGasing, loadLocalSoalGasing()),
+        }));
+      }
+    };
+
     window.addEventListener('focus', handleFocusOrVisible);
+    window.addEventListener('storage', handleStorageChange);
     document.addEventListener('visibilitychange', handleFocusOrVisible);
 
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', handleFocusOrVisible);
+      window.removeEventListener('storage', handleStorageChange);
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };
   }, [isExamRunning, loadData]);

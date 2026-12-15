@@ -106,6 +106,22 @@ function getOrCreateSheet(ss, sheetName) {
   return sheet;
 }
 
+function resolveSoalGasingSheetName(ss) {
+  var candidates = ['SoalGasing', 'Soal_Gasing', 'soal_gasing', 'Soal GASING'];
+  for (var i = 0; i < candidates.length; i++) {
+    var found = ss.getSheetByName(candidates[i]);
+    if (found && found.getLastRow() > 1) {
+      return candidates[i];
+    }
+  }
+  for (var j = 0; j < candidates.length; j++) {
+    if (ss.getSheetByName(candidates[j])) {
+      return candidates[j];
+    }
+  }
+  return 'SoalGasing';
+}
+
 function readSheetObjects(ss, sheetName) {
   var sheet = getOrCreateSheet(ss, sheetName);
   var lastRow = sheet.getLastRow();
@@ -165,6 +181,8 @@ function doGet(e) {
           })
         : rawBankSoal;
 
+    var soalGasingOut = readSheetObjects(ss, resolveSoalGasingSheetName(ss));
+
     var data = {
       Data_Siswa: readSheetObjects(ss, 'Data_Siswa'),
       Materi: readSheetObjects(ss, 'Materi'),
@@ -172,7 +190,8 @@ function doGet(e) {
       HasilUjian: readSheetObjects(ss, 'HasilUjian'),
       KisiKisi: readSheetObjects(ss, 'KisiKisi'),
       Pengaturan: readSheetObjects(ss, 'Pengaturan'),
-      SoalGasing: readSheetObjects(ss, 'SoalGasing'),
+      SoalGasing: soalGasingOut,
+      soal_gasing: soalGasingOut,
       HasilGasing: readSheetObjects(ss, 'HasilGasing'),
       Administrasi_Guru: readSheetObjects(ss, 'Administrasi_Guru'),
     };
@@ -828,7 +847,8 @@ function doPost(e) {
       action === 'updateSoalGasing' ||
       action === 'upsertSoalGasing'
     ) {
-      var sheetSG = getOrCreateSheet(ss, 'SoalGasing');
+      var sgSheetName = resolveSoalGasingSheetName(ss);
+      var sheetSG = getOrCreateSheet(ss, sgSheetName);
       var sgLastCol = sheetSG.getLastColumn();
       var sgHdrRaw =
         sgLastCol > 0
@@ -846,7 +866,7 @@ function doPost(e) {
         return -1;
       };
 
-      var sgIdCol = findSgCol(['id_soal', 'id']);
+      var sgIdCol = findSgCol(['id_soal', 'id', 'kode_soal']);
       var sgJudulCol = findSgCol(['judul_latihan', 'judul_soal', 'judul', 'title']);
       var sgPertanyaanCol = findSgCol(['pertanyaan', 'soal', 'isi_soal', 'instruksi']);
       var sgGambarCol = findSgCol(['gambar_soal', 'gambar', 'url_gambar']);
@@ -862,6 +882,9 @@ function doPost(e) {
 
       var sgObj = body.soal_obj && typeof body.soal_obj === 'object' ? body.soal_obj : body;
       var sgIdVal = String(sgObj.id_soal || sgObj.id || body.id_soal || body.id || '').trim();
+      var sgOrigIdVal = String(
+        body.original_id_soal || body.original_id || sgObj.original_id_soal || sgObj.original_id || ''
+      ).trim();
       var sgJudulVal = String(
         sgObj.judul_latihan ||
           sgObj.judul_soal ||
@@ -893,11 +916,25 @@ function doPost(e) {
       var sgRows = sheetSG.getDataRange().getValues();
       var sgTargetRow = -1;
       var sgIdLower = sgIdVal.toLowerCase();
-      for (var sr = 1; sr < sgRows.length; sr++) {
-        var existingId = String(sgRows[sr][sgIdCol] || '').trim().toLowerCase();
-        if (existingId && existingId === sgIdLower) {
-          sgTargetRow = sr + 1;
-          break;
+      var sgOrigIdLower = sgOrigIdVal ? sgOrigIdVal.toLowerCase() : '';
+
+      if (sgOrigIdLower) {
+        for (var sro = 1; sro < sgRows.length; sro++) {
+          var existingOrigId = String(sgRows[sro][sgIdCol] || '').trim().toLowerCase();
+          if (existingOrigId && existingOrigId === sgOrigIdLower) {
+            sgTargetRow = sro + 1;
+            break;
+          }
+        }
+      }
+
+      if (sgTargetRow === -1) {
+        for (var sr = 1; sr < sgRows.length; sr++) {
+          var existingId = String(sgRows[sr][sgIdCol] || '').trim().toLowerCase();
+          if (existingId && existingId === sgIdLower) {
+            sgTargetRow = sr + 1;
+            break;
+          }
         }
       }
 
@@ -932,6 +969,8 @@ function doPost(e) {
         sheetSG.appendRow(newSgRow);
       }
 
+      SpreadsheetApp.flush();
+
       return jsonResponse({
         status: 'ok',
         message: 'Soal GASING berhasil disimpan.',
@@ -947,13 +986,14 @@ function doPost(e) {
     }
 
     if (action === 'deleteSoalGasing') {
-      var sheetSGDel = getOrCreateSheet(ss, 'SoalGasing');
+      var sheetSGDel = getOrCreateSheet(ss, resolveSoalGasingSheetName(ss));
       var rowsSGDel = sheetSGDel.getDataRange().getValues();
       var hdrSGDel = rowsSGDel[0].map(function (h) {
         return String(h || '').trim().toLowerCase();
       });
       var delSgIdIdx = hdrSGDel.indexOf('id_soal');
       if (delSgIdIdx === -1) delSgIdIdx = hdrSGDel.indexOf('id');
+      if (delSgIdIdx === -1) delSgIdIdx = hdrSGDel.indexOf('kode_soal');
       var targetSgId = String(body.id_soal || body.id || '').trim().toLowerCase();
       var removedSg = 0;
 
@@ -965,6 +1005,8 @@ function doPost(e) {
           }
         }
       }
+
+      SpreadsheetApp.flush();
 
       return jsonResponse({
         status: 'ok',
@@ -989,7 +1031,8 @@ function doPost(e) {
         return jsonResponse({ status: 'error', message: 'Nama sheet tidak valid: ' + sheetName });
       }
       var headers = SHEET_SCHEMAS[sheetName];
-      var targetSheet = getOrCreateSheet(ss, sheetName);
+      var resolvedSheetName = sheetName === 'SoalGasing' ? resolveSoalGasingSheetName(ss) : sheetName;
+      var targetSheet = getOrCreateSheet(ss, resolvedSheetName);
       targetSheet.clearContents();
       targetSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
       targetSheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
@@ -1011,6 +1054,7 @@ function doPost(e) {
         });
         targetSheet.getRange(2, 1, rowMatrix.length, headers.length).setValues(rowMatrix);
       }
+      SpreadsheetApp.flush();
       return jsonResponse({ status: 'ok', message: 'Sheet ' + sheetName + ' berhasil diperbarui.' });
     }
 
