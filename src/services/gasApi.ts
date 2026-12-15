@@ -379,6 +379,16 @@ export function markSoalGasingDeletedLocal(
   }
 }
 
+export function clearSoalGasingLocalState(): void {
+  try {
+    localStorage.removeItem(SOAL_GASING_STORAGE_KEY);
+    localStorage.removeItem(SOAL_GASING_OVERRIDES_KEY);
+    localStorage.removeItem(SOAL_GASING_DELETED_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function soalMatchesServer(a: SoalGasingRow, b: SoalGasingRow): boolean {
   return (
     normSoalId(a.id_soal) === normSoalId(b.id_soal) &&
@@ -419,11 +429,16 @@ export function mergeSoalGasingLists(
 
   const merged: SoalGasingRow[] = [];
   const seenIds = new Set<string>();
-  const seenTitles = new Set<string>();
+  const seenTitleQuestions = new Set<string>();
+
+  const makeTitleQuestionKey = (s: SoalGasingRow): string => {
+    const t = normSoalTitle(s.judul_latihan);
+    const q = String(s.pertanyaan || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return t && q ? `${t}::${q}` : '';
+  };
 
   for (const srv of filteredServer) {
     const idKey = normSoalId(srv.id_soal);
-    const titleKey = normSoalTitle(srv.judul_latihan);
     const override = overrides[idKey];
 
     let resolved = srv;
@@ -439,21 +454,22 @@ export function mergeSoalGasingLists(
 
     if (idKey && seenIds.has(idKey)) continue;
     if (idKey) seenIds.add(idKey);
-    if (titleKey) seenTitles.add(titleKey);
+    const tqKey = makeTitleQuestionKey(resolved);
+    if (tqKey) seenTitleQuestions.add(tqKey);
     merged.push(resolved);
   }
 
   for (const loc of localRows) {
     const idKey = normSoalId(loc.id_soal);
-    const titleKey = normSoalTitle(loc.judul_latihan);
     if (idKey && deletedIds.has(idKey)) continue;
 
     const matchedById = Boolean(idKey && seenIds.has(idKey));
-    const matchedByTitle = Boolean(titleKey && seenTitles.has(titleKey));
-    if (matchedById || matchedByTitle) continue;
+    const tqKey = makeTitleQuestionKey(loc);
+    const matchedByTitleAndQuestion = Boolean(tqKey && seenTitleQuestions.has(tqKey));
+    if (matchedById || matchedByTitleAndQuestion) continue;
 
     if (idKey) seenIds.add(idKey);
-    if (titleKey) seenTitles.add(titleKey);
+    if (tqKey) seenTitleQuestions.add(tqKey);
     merged.push(loc);
   }
 
@@ -780,6 +796,9 @@ export async function fetchAllPortalData(): Promise<{
       [];
     const serverSoalGasing = normalizeSoalGasing(rawSoalGasing);
     const mergedSoalGasing = mergeSoalGasingLists(serverSoalGasing, loadLocalSoalGasing());
+    if (mergedSoalGasing.length > 0) {
+      saveSoalGasingLocalState(mergedSoalGasing);
+    }
 
     // IMPORTANT: Keep actual spreadsheet arrays even if empty — NEVER overwrite live data with dummy data
     const liveData: PortalDatabase = {
@@ -803,10 +822,7 @@ export async function fetchAllPortalData(): Promise<{
     return {
       data: {
         ...structuredClone(FALLBACK_PORTAL_DATA),
-        SoalGasing:
-          localSoalGasing.length > 0
-            ? mergeSoalGasingLists(FALLBACK_PORTAL_DATA.SoalGasing, localSoalGasing)
-            : structuredClone(FALLBACK_PORTAL_DATA.SoalGasing),
+        SoalGasing: mergeSoalGasingLists(FALLBACK_PORTAL_DATA.SoalGasing, localSoalGasing),
         AdministrasiGuru: loadGuruAdminDocs(),
       },
       isLive: false,
@@ -875,6 +891,13 @@ export async function postGasAction<T = any>(
         driveUrl: parsed?.driveUrl || nested?.driveUrl,
       };
     } catch {
+      if (/<!doctype|<html|<title>|script\s+error|exception:/i.test(text)) {
+        return {
+          ok: false,
+          message:
+            'Respons Google Apps Script tidak valid (halaman HTML/error). Pastikan Web App sudah di-deploy ulang dengan akses publik.',
+        };
+      }
       return { ok: true };
     }
   } catch (err) {

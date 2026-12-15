@@ -27,6 +27,7 @@ import {
   SoalGasingRow,
 } from '../types/portal';
 import {
+  clearSoalGasingLocalState,
   getAdminDocsPin,
   getHasilRowKey,
   markHasilRowsDeleted,
@@ -365,6 +366,9 @@ export function GuruPanelView({
       connectionMode === 'live'
     );
     if (res.ok) {
+      if (deleteTargets.includes('SoalGasing')) {
+        clearSoalGasingLocalState();
+      }
       onUpdateDb((prev) => {
         const next = { ...prev };
         deleteTargets.forEach((sh) => {

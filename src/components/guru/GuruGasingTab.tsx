@@ -76,6 +76,7 @@ export function GuruGasingTab({
   // Kelola Soal state
   const [tokenDraft, setTokenDraft] = useState(settings.token_gasing);
   const [editingSoal, setEditingSoal] = useState<SoalGasingRow | null>(null);
+  const [editingOriginalId, setEditingOriginalId] = useState<string | null>(null);
   const [isNewSoal, setIsNewSoal] = useState(false);
   const [isSavingSoal, setIsSavingSoal] = useState(false);
   const [soalFormError, setSoalFormError] = useState('');
@@ -211,10 +212,11 @@ export function GuruGasingTab({
       status_aktif: cleanStatus,
     };
 
+    const matchTargetId = (editingOriginalId || cleanId).trim().toLowerCase();
     const nextList: SoalGasingRow[] = isNewSoal
       ? [...soalGasing, cleanItem]
       : soalGasing.map((s) =>
-          s.id_soal.trim().toLowerCase() === cleanId.toLowerCase() ? cleanItem : s
+          s.id_soal.trim().toLowerCase() === matchTargetId ? cleanItem : s
         );
 
     setSoalFormError('');
@@ -226,6 +228,7 @@ export function GuruGasingTab({
         text: res.message,
       });
       setEditingSoal(null);
+      setEditingOriginalId(null);
       setIsNewSoal(false);
     } catch (err) {
       const msg =
@@ -628,6 +631,7 @@ export function GuruGasingTab({
               type="button"
               onClick={() => {
                 setSoalFormError('');
+                setEditingOriginalId(null);
                 setIsNewSoal(true);
                 setEditingSoal({
                   id_soal: generateNextGasingId(),
@@ -716,6 +720,7 @@ export function GuruGasingTab({
                             type="button"
                             onClick={() => {
                               setSoalFormError('');
+                              setEditingOriginalId(s.id_soal);
                               setIsNewSoal(false);
                               setEditingSoal({ ...s });
                             }}
